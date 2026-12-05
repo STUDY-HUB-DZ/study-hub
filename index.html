@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Study Hub – One year. Every module. One place.</title>
+<style>
+:root{--navy:#14285a;--bg:#faf6ec;--card:#fff;--ink:#1b2440;--mute:#5c6683;--soft:#e4edfb;--line:#e6e0d0;--orange:#f08a24;--accent:#2f5fc4;--shadow:0 2px 10px rgba(20,40,90,.08);box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--navy:#8fb0ff;--bg:#0e1424;--card:#172038;--ink:#eaeefc;--mute:#9aa6c9;--soft:#1f2c50;--line:#2a3558;--accent:#7ea2ff;--shadow:0 2px 10px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{--navy:#8fb0ff;--bg:#0e1424;--card:#172038;--ink:#eaeefc;--mute:#9aa6c9;--soft:#1f2c50;--line:#2a3558;--accent:#7ea2ff;--shadow:0 2px 10px rgba(0,0,0,.4);color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}
+header{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--card);border-bottom:1px solid var(--line)}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--card);z-index:30}
+.bar{max-width:1100px;margin:auto;display:flex;align-items:center;gap:12px;padding:10px 16px;flex-wrap:wrap}
+.logo{font-weight:800;font-size:20px;color:var(--navy);text-decoration:none;display:flex;gap:8px;align-items:center}
+.logo i{background:var(--navy);color:var(--card);border-radius:8px;width:30px;height:30px;display:grid;place-items:center;font-style:normal;font-size:15px}
+.sp{flex:1}
+.sw{position:relative;flex:1 1 220px;max-width:340px}
+input,select,button{font:inherit;color:inherit}
+input[type=search]{width:100%;padding:8px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg)}
+#res{position:absolute;top:100%;left:0;right:0;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:var(--shadow);margin-top:4px;max-height:300px;overflow:auto;display:none}
+#res a{display:block;padding:8px 12px;color:var(--ink);text-decoration:none;font-size:14px}#res a:hover{background:var(--soft)}
+.ib{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:7px 11px;cursor:pointer}
+nav{max-width:1100px;margin:auto;display:flex;gap:4px;overflow-x:auto;padding:0 12px 8px}
+nav a{white-space:nowrap;padding:7px 12px;border-radius:999px;text-decoration:none;color:var(--mute);font-size:14px;font-weight:600}
+nav a.on{background:var(--navy);color:var(--card)}
+main{max-width:1100px;margin:auto;padding:20px 16px 60px}
+h1{font-size:28px;margin:0 0 4px;color:var(--navy)}h2{font-size:19px;margin:26px 0 10px;color:var(--navy)}
+.sub{color:var(--mute);margin:0 0 16px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:14px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:var(--shadow);padding:16px;text-decoration:none;color:inherit;display:block}
+a.card:hover{border-color:var(--accent)}
+.tag{display:inline-block;font-size:12px;background:var(--soft);color:var(--navy);border-radius:999px;padding:2px 10px;font-weight:600}
+.seg{display:inline-flex;background:var(--soft);border-radius:12px;padding:3px;margin-bottom:14px}
+.seg button{border:0;background:none;padding:7px 16px;border-radius:10px;cursor:pointer;font-weight:600;color:var(--mute)}
+.seg button.on{background:var(--card);color:var(--navy);box-shadow:var(--shadow)}
+.bar2{height:8px;background:var(--soft);border-radius:8px;overflow:hidden;margin-top:10px}.bar2 b{display:block;height:100%;background:var(--accent)}
+.flame{color:var(--orange);font-weight:800}
+.empty{border:2px dashed var(--line);border-radius:14px;padding:18px;color:var(--mute);text-align:center;font-size:14px}
+.btn{background:var(--orange);color:#fff;border:0;border-radius:10px;padding:9px 16px;font-weight:700;cursor:pointer}.btn:disabled{opacity:.6}
+.bm{float:right;background:none;border:0;font-size:20px;cursor:pointer;color:var(--orange)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+.stats .n{font-size:26px;font-weight:800;color:var(--navy)}
+a.back{color:var(--accent);text-decoration:none;font-weight:600;font-size:14px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:5px 12px;font-size:13px;cursor:pointer}.chip.on{background:var(--navy);color:var(--card)}
+[dir=rtl]{text-align:right}
+</style>
+</head>
+<body>
+<header>
+ <div class="bar">
+  <a class="logo" href="#home"><i>S</i>Study Hub</a>
+  <div class="sw"><input type="search" id="q" placeholder="Search modules, chapters, resources…" aria-label="Search"><div id="res"></div></div>
+  <span class="sp"></span>
+  <select id="lang" class="ib" aria-label="Language"><option value="en">EN</option><option value="fr">FR</option><option value="ar">AR</option></select>
+  <button class="ib" id="th" aria-label="Toggle dark mode">🌓</button>
+ </div>
+ <nav id="nav"></nav>
+</header>
+<main id="app"></main>
+<script>
+const SEM={1:['Algebra','Math Analysis','Statistics','Financial Accounting','General Economy','Basics of Law','Computer Science','Philosophy','English'],
+2:['Algebra','Math Analysis','Probability','Financial Accounting','Macroeconomy','Basics of Law','Computer Science','Sociology','English']};
+const slug=s=>s.toLowerCase().replace(/[^a-z]+/g,'-');
+const MODS=[];for(const s in SEM)SEM[s].forEach(n=>MODS.push({id:'s'+s+'-'+slug(n),sem:+s,name:n}));
+const SECT=['Overview','Chapters','Quick summaries','Detailed lessons','Key definitions & formulas','PDFs','TD exercises','Corrections','Video lessons','Quizzes','Flashcards','Exam preparation'];
+const NAV=[['home','Home'],['modules','Modules'],['videos','Video Library'],['td','TD & Exercises'],['quizzes','Quizzes'],['planner','Study Planner'],['exams','Exam Preparation'],['progress','My Progress'],['bookmarks','Bookmarks']];
+const PH={videos:[3,'Video Library','AI-generated lessons and curated YouTube videos, filterable by semester, module and chapter.'],td:[2,'TD & Exercises','Exercises with hints and step-by-step corrections, in Learning and Challenge modes.'],quizzes:[4,'Quizzes','Interactive quizzes with instant feedback and weak-topic detection.'],planner:[5,'Study Planner','Weekly calendar, deadlines and daily task list.'],exams:[4,'Exam Preparation','Past papers, mock exams and last-minute revision sheets.']};
+let st={sem:1,bm:[],days:[],goal:30,theme:'',lang:'en',seen:[]};
+try{Object.assign(st,JSON.parse(localStorage.getItem('studyhub')||'{}'))}catch(e){}
+const save=()=>{try{localStorage.setItem('studyhub',JSON.stringify(st))}catch(e){}};
+const $=s=>document.querySelector(s),app=$('#app');
+const today=()=>new Date().toISOString().slice(0,10);
+const dayAdd=(d,n)=>{const x=new Date(d+'T12:00:00Z');x.setUTCDate(x.getUTCDate()+n);return x.toISOString().slice(0,10)};
+function streak(){let d=st.days.includes(today())?today():dayAdd(today(),-1),n=0;while(st.days.includes(d)){n++;d=dayAdd(d,-1)}return n}
+function longest(){const a=[...new Set(st.days)].sort();let b=0,c=0,p='';a.forEach(d=>{c=p&&dayAdd(p,1)===d?c+1:1;b=Math.max(b,c);p=d});return b}
+function applyTheme(){if(st.theme)document.documentElement.dataset.theme=st.theme;else delete document.documentElement.dataset.theme;document.documentElement.dir=st.lang==='ar'?'rtl':'ltr';document.documentElement.lang=st.lang;const P={fr:'Rechercher modules, chapitres, ressources…',ar:'ابحث عن الوحدات والفصول والموارد…'};$('#q').placeholder=P[st.lang]||'Search modules, chapters, resources…'}
+const modCard=m=>`<a class="card" href="#${m.id}"><button class="bm" data-bm="${m.id}" aria-label="Bookmark">${st.bm.includes(m.id)?'★':'☆'}</button><span class="tag">Semester ${m.sem}</span><h3 style="margin:10px 0 2px">${m.name}</h3><div style="color:var(--mute);font-size:13px">0 chapters yet · content coming soon</div><div class="bar2"><b style="width:0"></b></div></a>`;
+const semSeg=()=>`<div class="seg">${[1,2].map(s=>`<button data-sem="${s}" class="${st.sem===s?'on':''}">Semester ${s}</button>`).join('')}</div>`;
+const empty=t=>`<div class="empty">${t}</div>`;
+function home(){const s=streak(),done=st.days.includes(today());
+const wk=[...Array(7)].map((_,i)=>dayAdd(today(),i-6));
+return `<h1>Welcome back 👋</h1><p class="sub">One year. Every module. One place.</p>
+<div class="stats">
+<div class="card"><div class="flame">🔥 Current streak</div><div class="n">${s} day${s==1?'':'s'}</div><div style="font-size:13px;color:var(--mute)">Longest: ${longest()}</div></div>
+<div class="card"><div style="font-weight:600">Daily goal</div><div class="n">${st.goal} min</div><button class="btn" id="mark" ${done?'disabled':''}>${done?'Done today ✓':'I studied today'}</button></div>
+<div class="card"><div style="font-weight:600">Overall progress</div><div class="n">0%</div><div class="bar2"><b style="width:0"></b></div></div>
+<div class="card"><div style="font-weight:600">This week</div><div class="row" style="margin-top:8px">${wk.map(d=>`<span title="${d}" style="width:24px;height:24px;border-radius:50%;background:${st.days.includes(d)?'var(--orange)':'var(--soft)'}"></span>`).join('')}</div></div>
+</div>
+<h2>My modules</h2>${semSeg()}<div class="grid">${MODS.filter(m=>m.sem===st.sem).map(modCard).join('')}</div>
+<h2>Upcoming tests &amp; deadlines</h2>${empty('Nothing scheduled yet. The Study Planner (Phase 5) will let you add exams, tests and TD deadlines.')}
+<h2>Continue studying</h2>${st.seen.length?`<div class="grid">${st.seen.slice(0,4).map(id=>MODS.find(m=>m.id===id)).filter(Boolean).map(modCard).join('')}</div>`:empty('Modules you open will appear here.')}`}
+function modules(){return `<h1>Modules</h1><p class="sub">All 18 semester-module slots.</p>${semSeg()}<div class="grid">${MODS.filter(m=>m.sem===st.sem).map(modCard).join('')}</div>`}
+function module(m){if(!st.seen.includes(m.id)){st.seen.unshift(m.id);st.seen=st.seen.slice(0,8);save()}
+const tab=window._tab||'Chapters';
+return `<a class="back" href="#modules">← All modules</a><h1 style="margin-top:8px">${m.name} <span class="tag">Semester ${m.sem}</span> <button class="bm" data-bm="${m.id}">${st.bm.includes(m.id)?'★':'☆'}</button></h1><p class="sub">Content is stored separately for each semester and expands without redesign.</p>
+<div class="row" style="margin-bottom:14px">${SECT.map(t=>`<button class="chip ${t===tab?'on':''}" data-tab="${t}">${t}</button>`).join('')}</div>
+${tab==='Chapters'?`<div class="grid">${[1,2,3].map(i=>`<div class="card"><span class="tag">Placeholder</span><h3 style="margin:8px 0 2px">Chapter ${i}</h3><div style="color:var(--mute);font-size:13px">Title and material to be added by the team</div></div>`).join('')}</div>`:empty(`<b>${tab}</b> (${m.name}): will appear here once the team adds verified material. Nothing is invented in the meantime.`)}
+<h2>Chapter page structure (ready for content)</h2><div class="card" style="font-size:14px">Introduction · Learning objectives · 5-minute summary · Detailed explanation · Key definitions · Formulas · Worked examples · Common mistakes · What to memorize · Related exercises · Related videos · Short quiz<br><br>Modes: Beginner · Quick revision · Detailed · Exam preparation</div>`}
+function bookmarks(){const l=MODS.filter(m=>st.bm.includes(m.id));return `<h1>Bookmarks</h1><p class="sub">Saved on this device only.</p>${l.length?`<div class="grid">${l.map(modCard).join('')}</div>`:empty('Tap ☆ on any module to save it here.')}`}
+function progress(){return `<h1>My Progress</h1><p class="sub">Private, stored on your device.</p><div class="stats"><div class="card"><div class="n">${st.days.length}</div>Total study days</div><div class="card"><div class="n">${streak()}</div>Current streak</div><div class="card"><div class="n">${longest()}</div>Longest streak</div></div>
+<h2>Streak milestones</h2><div class="row">${[3,7,14,30,60].map(n=>`<span class="chip ${longest()>=n?'on':''}">${longest()>=n?'🔥 ':''}${n} days</span>`).join('')}</div>
+<h2>Readiness</h2>${empty('Readiness is calculated from lessons, quizzes, exercises and mock exams. It unlocks as those features arrive (Phases 2–4).')}<p class="sub" style="margin-top:12px">Scale: 0–49 Needs more revision · 50–69 Developing · 70–84 Good progress · 85–100 Strong preparation</p>`}
+function ph(k){const [p,t,d]=PH[k];return `<h1>${t}</h1><p class="sub">${d}</p>${empty(`Planned for <b>Phase ${p}</b>. No placeholder content is shown as real material.`)}`}
+function route(){const h=location.hash.slice(1)||'home';let m=MODS.find(x=>x.id===h),k=m?'modules':h;
+$('#nav').innerHTML=NAV.map(([i,t])=>`<a href="#${i}" class="${i===k?'on':''}">${t}</a>`).join('');
+app.innerHTML=m?module(m):h==='modules'?modules():h==='bookmarks'?bookmarks():h==='progress'?progress():PH[h]?ph(h):home();tr($('#nav'));tr(app);scrollTo(0,0)}
+document.addEventListener('click',e=>{const t=e.target;
+if(t.dataset.bm){e.preventDefault();e.stopPropagation();const i=st.bm.indexOf(t.dataset.bm);i<0?st.bm.push(t.dataset.bm):st.bm.splice(i,1);save();const y=scrollY;route();scrollTo(0,y)}
+else if(t.dataset.sem){st.sem=+t.dataset.sem;save();route()}
+else if(t.dataset.tab){window._tab=t.dataset.tab;route()}
+else if(t.id==='mark'){if(!st.days.includes(today()))st.days.push(today());save();route()}
+if(!t.closest('.sw'))$('#res').style.display='none'});
+$('#th').onclick=()=>{const dark=document.documentElement.dataset.theme==='dark'||(!st.theme&&matchMedia('(prefers-color-scheme:dark)').matches);st.theme=dark?'light':'dark';save();applyTheme()};
+$('#lang').value=st.lang;$('#lang').onchange=e=>{st.lang=e.target.value;save();applyTheme();route()};
+$('#q').oninput=e=>{const q=e.target.value.trim().toLowerCase(),r=$('#res');if(!q){r.style.display='none';return}
+const hits=[];MODS.forEach(m=>{if(m.name.toLowerCase().includes(q))hits.push([m.id,`${m.name} · Semester ${m.sem}`]);else SECT.filter(s=>s.toLowerCase().includes(q)).slice(0,1).forEach(s=>hits.push([m.id,`${m.name} · ${s} (S${m.sem})`]))});
+r.innerHTML=hits.length?hits.slice(0,12).map(h=>`<a href="#${h[0]}" onclick="$('#res').style.display='none'">${h[1]}</a>`).join(''):'<a>No results yet. More content is coming.</a>';r.style.display='block';tr(r)};
+const D={fr:{'Home':'Accueil','Modules':'Modules','Video Library':'Vidéothèque','TD & Exercises':'TD et exercices','Quizzes':'Quiz','Study Planner':'Planificateur d’études','Exam Preparation':'Préparation aux examens','My Progress':'Ma progression','Bookmarks':'Favoris','Welcome back':'Bon retour','One year. Every module. One place.':'Une année. Chaque module. Un seul endroit.','Current streak':'Série en cours','1 day':'1 jour','days':'jours','Longest:':'Record :','Longest streak':'Plus longue série','Daily goal':'Objectif quotidien',' min':' min','I studied today':'J’ai étudié aujourd’hui','Done today ✓':'Fait aujourd’hui ✓','Overall progress':'Progression globale','This week':'Cette semaine','My modules':'Mes modules','Semester':'Semestre','Upcoming tests & deadlines':'Tests et échéances à venir','Nothing scheduled yet. The Study Planner (Phase 5) will let you add exams, tests and TD deadlines.':'Rien de prévu pour l’instant. Le planificateur (Phase 5) permettra d’ajouter examens, tests et échéances de TD.','Continue studying':'Continuer à étudier','Modules you open will appear here.':'Les modules que vous ouvrez apparaîtront ici.','0 chapters yet · content coming soon':'0 chapitre pour l’instant · contenu bientôt disponible','All 18 semester-module slots.':'Les 18 emplacements semestre-module.','All modules':'Tous les modules','Content is stored separately for each semester and expands without redesign.':'Le contenu est organisé séparément pour chaque semestre et peut s’étendre sans refonte.','Placeholder':'Espace réservé','Chapters':'Chapitres','Chapter page structure (ready for content)':'Structure d’une page de chapitre (prête pour le contenu)','Chapter':'Chapitre','Title and material to be added by the team':'Titre et matériel à ajouter par l’équipe','Overview':'Aperçu','Quick summaries':'Résumés rapides','Detailed lessons':'Cours détaillés','Key definitions & formulas':'Définitions et formules clés','PDFs':'PDF','TD exercises':'Exercices de TD','Corrections':'Corrections','Video lessons':'Cours vidéo','Flashcards':'Fiches de mémorisation','will appear here once the team adds verified material. Nothing is invented in the meantime.':'apparaîtra ici dès que l’équipe ajoutera du contenu vérifié. Rien n’est inventé en attendant.','Introduction · Learning objectives · 5-minute summary · Detailed explanation · Key definitions · Formulas · Worked examples · Common mistakes · What to memorize · Related exercises · Related videos · Short quiz':'Introduction · Objectifs d’apprentissage · Résumé en 5 minutes · Explication détaillée · Définitions clés · Formules · Exemples résolus · Erreurs fréquentes · À retenir · Exercices liés · Vidéos liées · Quiz court','Modes: Beginner · Quick revision · Detailed · Exam preparation':'Modes : Débutant · Révision rapide · Détaillé · Préparation à l’examen','Saved on this device only.':'Enregistré uniquement sur cet appareil.','Tap ☆ on any module to save it here.':'Touchez ☆ sur un module pour l’enregistrer ici.','Private, stored on your device.':'Privé, stocké sur votre appareil.','Total study days':'Total de jours d’étude','Streak milestones':'Étapes de la série','Readiness':'Niveau de préparation','Readiness is calculated from lessons, quizzes, exercises and mock exams. It unlocks as those features arrive (Phases 2–4).':'Le niveau de préparation est calculé à partir des cours, quiz, exercices et examens blancs. Il sera disponible avec ces fonctionnalités (Phases 2–4).','Scale: 0–49 Needs more revision · 50–69 Developing · 70–84 Good progress · 85–100 Strong preparation':'Échelle : 0–49 À réviser davantage · 50–69 En progression · 70–84 Bon avancement · 85–100 Préparation solide','AI-generated lessons and curated YouTube videos, filterable by semester, module and chapter.':'Cours générés par IA et vidéos YouTube sélectionnées, filtrables par semestre, module et chapitre.','Exercises with hints and step-by-step corrections, in Learning and Challenge modes.':'Exercices avec indices et corrections pas à pas, en mode Apprentissage ou Défi.','Interactive quizzes with instant feedback and weak-topic detection.':'Quiz interactifs avec retour immédiat et détection des points faibles.','Weekly calendar, deadlines and daily task list.':'Calendrier hebdomadaire, échéances et liste de tâches du jour.','Past papers, mock exams and last-minute revision sheets.':'Anciens sujets, examens blancs et fiches de révision de dernière minute.','Planned for':'Prévu pour la','Phase':'Phase','No placeholder content is shown as real material.':'Aucun contenu fictif n’est présenté comme du vrai matériel.','No results yet. More content is coming.':'Aucun résultat pour l’instant. Plus de contenu arrive.','Algebra':'Algèbre','Math Analysis':'Analyse mathématique','Statistics':'Statistiques','Financial Accounting':'Comptabilité financière','General Economy':'Économie générale','Basics of Law':'Notions de droit','Computer Science':'Informatique','Philosophy':'Philosophie','English':'Anglais','Probability':'Probabilités','Macroeconomy':'Macroéconomie','Sociology':'Sociologie'},
+ar:{'Home':'الرئيسية','Modules':'الوحدات','Video Library':'مكتبة الفيديو','TD & Exercises':'الأعمال الموجهة والتمارين','Quizzes':'الاختبارات القصيرة','Study Planner':'مخطط الدراسة','Exam Preparation':'التحضير للامتحانات','My Progress':'تقدمي','Bookmarks':'المفضلة','Welcome back':'مرحبًا بعودتك','One year. Every module. One place.':'سنة واحدة. كل الوحدات. مكان واحد.','Current streak':'السلسلة الحالية','1 day':'يوم واحد','days':'أيام','Longest:':'الأطول:','Longest streak':'أطول سلسلة','Daily goal':'الهدف اليومي',' min':' دقيقة','I studied today':'درستُ اليوم','Done today ✓':'تم اليوم ✓','Overall progress':'التقدم العام','This week':'هذا الأسبوع','My modules':'وحداتي','Semester':'السداسي','Upcoming tests & deadlines':'الاختبارات والمواعيد القادمة','Nothing scheduled yet. The Study Planner (Phase 5) will let you add exams, tests and TD deadlines.':'لا شيء مجدول بعد. سيتيح لك مخطط الدراسة (المرحلة 5) إضافة الامتحانات والاختبارات ومواعيد الأعمال الموجهة.','Continue studying':'واصل الدراسة','Modules you open will appear here.':'ستظهر هنا الوحدات التي تفتحها.','0 chapters yet · content coming soon':'0 فصل حتى الآن · المحتوى قريبًا','All 18 semester-module slots.':'جميع خانات الوحدات الثماني عشرة.','All modules':'كل الوحدات','Content is stored separately for each semester and expands without redesign.':'يُنظَّم المحتوى لكل سداسي على حدة ويمكن توسيعه دون إعادة تصميم.','Placeholder':'نص مؤقت','Chapters':'الفصول','Chapter page structure (ready for content)':'هيكل صفحة الفصل (جاهز للمحتوى)','Chapter':'الفصل','Title and material to be added by the team':'سيضيف الفريق العنوان والمحتوى','Overview':'نظرة عامة','Quick summaries':'ملخصات سريعة','Detailed lessons':'دروس مفصلة','Key definitions & formulas':'التعريفات والصيغ الأساسية','PDFs':'ملفات PDF','TD exercises':'تمارين الأعمال الموجهة','Corrections':'التصحيحات','Video lessons':'دروس الفيديو','Flashcards':'بطاقات الحفظ','will appear here once the team adds verified material. Nothing is invented in the meantime.':'سيظهر هنا عندما يضيف الفريق محتوى موثقًا. لا يتم اختلاق أي شيء في الأثناء.','Introduction · Learning objectives · 5-minute summary · Detailed explanation · Key definitions · Formulas · Worked examples · Common mistakes · What to memorize · Related exercises · Related videos · Short quiz':'مقدمة · أهداف التعلم · ملخص في 5 دقائق · شرح مفصل · تعريفات أساسية · صيغ · أمثلة محلولة · أخطاء شائعة · ما يجب حفظه · تمارين ذات صلة · فيديوهات ذات صلة · اختبار قصير','Modes: Beginner · Quick revision · Detailed · Exam preparation':'الأنماط: مبتدئ · مراجعة سريعة · مفصل · التحضير للامتحان','Saved on this device only.':'محفوظ على هذا الجهاز فقط.','Tap ☆ on any module to save it here.':'اضغط ☆ على أي وحدة لحفظها هنا.','Private, stored on your device.':'خاص، ومخزن على جهازك.','Total study days':'إجمالي أيام الدراسة','Streak milestones':'محطات السلسلة','Readiness':'مستوى الجاهزية','Readiness is calculated from lessons, quizzes, exercises and mock exams. It unlocks as those features arrive (Phases 2–4).':'تُحسب الجاهزية من الدروس والاختبارات والتمارين والامتحانات التجريبية، وستتوفر مع هذه الميزات (المراحل 2–4).','Scale: 0–49 Needs more revision · 50–69 Developing · 70–84 Good progress · 85–100 Strong preparation':'المقياس: 0–49 تحتاج مزيدًا من المراجعة · 50–69 في تطور · 70–84 تقدم جيد · 85–100 تحضير قوي','AI-generated lessons and curated YouTube videos, filterable by semester, module and chapter.':'دروس مولّدة بالذكاء الاصطناعي وفيديوهات يوتيوب مختارة، قابلة للتصفية حسب السداسي والوحدة والفصل.','Exercises with hints and step-by-step corrections, in Learning and Challenge modes.':'تمارين مع تلميحات وتصحيحات خطوة بخطوة، بنمطي التعلم والتحدي.','Interactive quizzes with instant feedback and weak-topic detection.':'اختبارات تفاعلية مع ملاحظات فورية وكشف نقاط الضعف.','Weekly calendar, deadlines and daily task list.':'تقويم أسبوعي ومواعيد وقائمة مهام يومية.','Past papers, mock exams and last-minute revision sheets.':'امتحانات سابقة وامتحانات تجريبية وأوراق مراجعة اللحظات الأخيرة.','Planned for':'مخطط له في','Phase':'المرحلة','No placeholder content is shown as real material.':'لا يُعرض أي محتوى تجريبي على أنه مادة حقيقية.','No results yet. More content is coming.':'لا نتائج بعد. المزيد من المحتوى قادم.','Algebra':'الجبر','Math Analysis':'التحليل الرياضي','Statistics':'الإحصاء','Financial Accounting':'المحاسبة المالية','General Economy':'الاقتصاد العام','Basics of Law':'مبادئ القانون','Computer Science':'الإعلام الآلي','Philosophy':'الفلسفة','English':'الإنجليزية','Probability':'الاحتمالات','Macroeconomy':'الاقتصاد الكلي','Sociology':'علم الاجتماع'}};
+const RX={};
+function tr(root){const d=D[st.lang];if(!d)return;if(!RX[st.lang])RX[st.lang]=new RegExp(Object.keys(d).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode())n.nodeValue=n.nodeValue.replace(RX[st.lang],k=>d[k])}
+window.addEventListener('hashchange',route);applyTheme();route();
+</script>
+</body>
+</html>
