@@ -93,9 +93,10 @@ const semSeg=()=>`<div class="seg">${[1,2].map(s=>`<button data-sem="${s}" class
 const empty=t=>`<div class="empty">${t}</div>`;
 const SB_URL='https://xfmawsxoqqbhnatdztgm.supabase.co',SB_KEY='eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InhmbWF3c3hvcXFiaG5hdGR6dGdtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTY0NzkzMzgsImV4cCI6MjExMjA1NTMzOH0.kf79CADdd3zySFf-AMHBZaYpgzIpsc2UoMenOEC2f4Q';
 let sb=null;try{sb=supabase.createClient(SB_URL,SB_KEY,{auth:{flowType:'pkce'}})}catch(e){}
-const DB={mods:{},res:[],chap:[],ok:null};
+const DB={mods:{},res:[],chap:[],exams:[],ok:null};
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-async function loadDB(){if(!sb){DB.ok=false;return}try{const [m,c,r]=await Promise.all([sb.from('modules').select('id,slug,semester'),sb.from('chapters').select('*').order('position'),sb.from('resources').select('*').order('created_at',{ascending:false})]);if(m.error||c.error||r.error)throw new Error('db');DB.mods={};m.data.forEach(x=>{DB.mods['s'+x.semester+'-'+x.slug]=x.id});DB.chap=c.data;DB.res=r.data;DB.ok=true}catch(e){DB.ok=false}}
+async function loadDB(){if(!sb){DB.ok=false;return}try{const [m,c,r]=await Promise.all([sb.from('modules').select('id,slug,semester'),sb.from('chapters').select('*').order('position'),sb.from('resources').select('*').order('created_at',{ascending:false})]);if(m.error||c.error||r.error)throw new Error('db');DB.mods={};m.data.forEach(x=>{DB.mods['s'+x.semester+'-'+x.slug]=x.id});DB.chap=c.data;DB.res=r.data;DB.ok=true}catch(e){DB.ok=false}
+if(DB.ok)try{const x=await sb.from('exam_dates').select('*').order('due_date');DB.exams=x.error?[]:x.data}catch(e){DB.exams=[]}}
 const TM={'Quick summaries':['summary'],'Detailed lessons':['lesson'],'Key definitions & formulas':['formula_sheet'],'PDFs':['pdf'],'TD exercises':['exercise'],'Corrections':['correction'],'Video lessons':['video_ai','video_youtube'],'Quizzes':['quiz'],'Flashcards':['flashcards'],'Exam preparation':['mock_exam','past_exam']};
 const LAB={official_course:'Official course material',student_summary:'Student-created summary',original_practice:'Original practice material',ai_assisted:'AI-assisted explanation',external:'External educational resource'};
 const TYPES=['pdf','summary','lesson','exercise','correction','quiz','flashcards','video_ai','video_youtube','mock_exam','past_exam','formula_sheet'];
@@ -107,7 +108,35 @@ if(okU(r.url)&&!media)links+=`<a class="btn" style="display:inline-block;text-de
 const credit=r.source_note?`<div data-nt style="font-size:12px;color:var(--mute);margin-top:8px">Source: ${esc(r.source_note)}</div>`:'';
 const txt=r.content&&r.content.text?`<div data-nt style="white-space:pre-wrap;margin-top:10px;font-size:14px">${esc(r.content.text)}</div>`:'';
 return `<div class="card"><span class="tag">${esc(LAB[r.source_label]||'')}</span> <span class="tag">${esc(r.language).toUpperCase()}</span>${r.status==='draft'?' <span class="tag">Draft</span>':''}<h3 data-nt style="margin:10px 0 4px">${esc(r.title)}</h3><div data-nt style="color:var(--mute);font-size:13px">${esc(r.description||'')}</div>${txt}${media}${links}${credit}</div>`}
-const FC={},QZ={};let ATT=[];
+const FC={},QZ={};let ATT=[],TASKS=[],TERR=false,PE=null,PM='';
+const pad=n=>String(n).padStart(2,'0'),ld=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
+function fd(x){const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(st.lang||'en',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
+const tkey=t=>t.due_date+(t.due_time||'');
+const modName=id=>{const m=MODS.find(x=>DB.mods[x.id]===id);return m?m.name:''};
+function chOpts(mk,sel){const id=DB.mods[mk];return '<option value="">No chapter</option>'+(id?DB.chap.filter(c=>c.module_id===id).map(c=>`<option value="${c.id}" ${c.id===sel?'selected':''}>${esc(c.title)}</option>`).join(''):'')}
+function plForm(){const t=(PE&&TASKS.find(x=>x.id===PE))||{},mk=t.module_key||'';
+return `<div class="card"><h3 style="margin:0 0 8px">${PE?'Edit task':'Add a task'}</h3>
+<label for="pt" style="font-size:14px">Task title</label><input class="f" id="pt" maxlength="200" value="${esc(t.title||'')}">
+<label for="pm" style="font-size:14px">Module</label><select class="f" id="pm"><option value="">No module</option>${MODS.map(m=>`<option value="${m.id}" ${m.id===mk?'selected':''}>S${m.sem} · ${m.name}</option>`).join('')}</select>
+<label for="pc" style="font-size:14px">Chapter</label><select class="f" id="pc">${chOpts(mk,t.chapter_id)}</select>
+<label for="pd" style="font-size:14px">Date</label><input class="f" id="pd" type="date" value="${esc(t.due_date||ld())}">
+<label for="ptm" style="font-size:14px">Time (optional)</label><input class="f" id="ptm" type="time" value="${esc((t.due_time||'').slice(0,5))}">
+<div class="row" style="margin-top:8px"><button class="btn" data-pl="save">${PE?'Save changes':'Add task'}</button>${PE?'<button class="ib" data-pl="cancel">Cancel</button>':''}<span data-nt id="plm" style="color:#d64545;font-size:13px">${esc(PM)}</span></div></div>`}
+function taskRow(t){const mod=MODS.find(m=>m.id===t.module_key),ch=DB.chap.find(c=>c.id===t.chapter_id);
+return `<div class="card" style="margin-bottom:8px${t.done?';opacity:.75':''}"><div class="row" style="align-items:flex-start;flex-wrap:nowrap"><button class="ib" data-pl="toggle" data-id="${t.id}" aria-pressed="${t.done}" aria-label="Mark as done" style="min-width:40px">${t.done?'✓':'○'}</button>
+<div style="flex:1;min-width:0"><b data-nt style="${t.done?'text-decoration:line-through;':''}word-break:break-word">${esc(t.title)}</b><div data-nt style="font-size:13px;color:var(--mute)">${esc(fd(t.due_date))}${t.due_time?' · '+esc(t.due_time.slice(0,5)):''}</div>${mod?`<a class="tag" href="#${mod.id}">${mod.name}</a> `:''}${ch?`<span class="tag" data-nt>${esc(ch.title)}</span>`:''}</div>
+<div class="row" style="flex-wrap:nowrap"><button class="ib" data-pl="edit" data-id="${t.id}">Edit</button><button class="ib" data-pl="del" data-id="${t.id}">Delete</button></div></div></div>`}
+function plList(){if(TERR)return empty('Could not load your tasks.');const td=ld(),by=(a,b)=>tkey(a).localeCompare(tkey(b)),
+od=TASKS.filter(t=>!t.done&&t.due_date<td).sort(by),up=TASKS.filter(t=>!t.done&&t.due_date>=td).sort(by),dn=TASKS.filter(t=>t.done).sort((a,b)=>by(b,a)).slice(0,20);
+if(!TASKS.length)return empty('No tasks yet. Add your first study task above.');
+return (od.length?`<h2>Overdue</h2>${od.map(taskRow).join('')}`:'')+`<h2>Upcoming</h2>${up.length?up.map(taskRow).join(''):empty('Nothing upcoming.')}`+(dn.length?`<h2>Completed</h2>${dn.map(taskRow).join('')}`:'')}
+function planner(){const head='<h1>Study Planner</h1><p class="sub">Plan your study sessions and deadlines.</p>';
+if(!user)return head+empty('Sign in to plan your study sessions. <a href="#account" style="color:var(--accent)">Sign in</a>');
+return head+`<div id="plr"><div id="plf">${plForm()}</div><div id="pll">${plList()}</div></div>`}
+function upcoming(){const td=ld(),ex=(DB.exams||[]).filter(x=>x.due_date>=td).sort((a,b)=>a.due_date.localeCompare(b.due_date)).slice(0,6),
+nt=user?TASKS.filter(t=>!t.done&&t.due_date>=td).sort((a,b)=>tkey(a).localeCompare(tkey(b))).slice(0,3):[];
+if(!ex.length&&!nt.length)return empty('Nothing scheduled yet.'+(user?'':' Sign in to plan your study with the Study Planner.'));
+return (ex.length?`<div class="grid">${ex.map(x=>`<div class="card"><b data-nt>${esc(x.title)}</b> ${x.kind?`<span class="tag" data-nt>${esc(x.kind)}</span>`:''}<div data-nt style="font-size:13px;color:var(--mute)">${esc(modName(x.module_id))} · ${esc(fd(x.due_date))}</div></div>`).join('')}</div>`:'')+(nt.length?`<h3>Your next study tasks</h3><div class="grid">${nt.map(t=>`<a class="card" href="#planner"><b data-nt>${esc(t.title)}</b><div data-nt style="font-size:13px;color:var(--mute)">${esc(fd(t.due_date))}${t.due_time?' · '+esc(t.due_time.slice(0,5)):''}</div></a>`).join('')}</div>`:'')}
 function quizQs(r){const c=r.content||{};
 if(Array.isArray(c.questions))return c.questions.map(x=>({q:String(x.q||x.question||'').trim(),o:(x.options||x.o||[]).map(v=>String(v).trim()),a:+x.answer,e:String(x.explanation||x.e||'').trim()})).filter(x=>x.q&&x.o.length>1&&x.a>=0&&x.a<x.o.length);
 return String(c.text||'').split(/\r?\n/).map(l=>{const p=l.split('::');if(p.length<2)return null;const raw=p[1].split('|').map(v=>v.trim()),a=raw.map((v,i)=>v.endsWith('*')?i:-1).filter(i=>i>=0);
@@ -180,7 +209,7 @@ return `<h1>Welcome back 👋</h1><p class="sub">One year. Every module. One pla
 <div class="card"><div style="font-weight:600">This week</div><div class="row" style="margin-top:8px">${wk.map(d=>`<span title="${d}" style="width:24px;height:24px;border-radius:50%;background:${st.days.includes(d)?'var(--orange)':'var(--soft)'}"></span>`).join('')}</div></div>
 </div>
 <h2>My modules</h2>${semSeg()}<div class="grid">${MODS.filter(m=>m.sem===st.sem).map(modCard).join('')}</div>
-<h2>Upcoming tests &amp; deadlines</h2>${empty('Nothing scheduled yet. The Study Planner (Phase 5) will let you add exams, tests and TD deadlines.')}
+<h2>Upcoming tests &amp; deadlines</h2>${upcoming()}
 <h2>Continue studying</h2>${st.seen.length?`<div class="grid">${st.seen.slice(0,4).map(id=>MODS.find(m=>m.id===id)).filter(Boolean).map(modCard).join('')}</div>`:empty('Modules you open will appear here.')}`}
 function modules(){return `<h1>Modules</h1><p class="sub">All 18 semester-module slots.</p>${semSeg()}<div class="grid">${MODS.filter(m=>m.sem===st.sem).map(modCard).join('')}</div>`}
 function module(m){if(!st.seen.includes(m.id)){st.seen.unshift(m.id);st.seen=st.seen.slice(0,8);save();saveProfile()}
@@ -197,7 +226,7 @@ function progress(){return `<h1>My Progress</h1><p class="sub">${user?'Private, 
 function ph(k){const [p,t,d]=PH[k];return `<h1>${t}</h1><p class="sub">${d}</p>${empty(`Planned for <b>Phase ${p}</b>. No placeholder content is shown as real material.`)}`}
 function route(){const h=location.hash.slice(1)||'home';let m=MODS.find(x=>x.id===h),k=m?'modules':h;
 $('#nav').innerHTML=NAV.map(([i,t])=>`<a href="#${i}" class="${i===k?'on':''}">${t}</a>`).join('');
-app.innerHTML=m?module(m):h==='modules'?modules():h==='admin'?'<div id="adm"></div>':h==='account'?account():h==='bookmarks'?bookmarks():h==='progress'?progress():h==='quizzes'?quizzesPage():PH[h]?ph(h):home();if(h==='admin')admin();if(h==='account')bindAccount();tr($('#nav'));tr(app);scrollTo(0,0)}
+app.innerHTML=m?module(m):h==='modules'?modules():h==='admin'?'<div id="adm"></div>':h==='account'?account():h==='bookmarks'?bookmarks():h==='progress'?progress():h==='quizzes'?quizzesPage():h==='planner'?planner():PH[h]?ph(h):home();if(h==='admin')admin();if(h==='account')bindAccount();tr($('#nav'));tr(app);scrollTo(0,0)}
 document.addEventListener('click',e=>{const t=e.target;
 if(t.dataset.bm){e.preventDefault();e.stopPropagation();const i=st.bm.indexOf(t.dataset.bm);i<0?st.bm.push(t.dataset.bm):st.bm.splice(i,1);save();saveBookmark(t.dataset.bm,i<0);const y=scrollY;route();scrollTo(0,y)}
 else if(t.dataset.sem){st.sem=+t.dataset.sem;save();saveProfile();route()}
@@ -237,6 +266,7 @@ if(p.data)Object.assign(st,p.data.settings);
 st.days=[...days,...newDays];st.bm=[...bm,...newBm];st.owner=uid;syncNote='';save();
 await Promise.all([...newDays.map(saveDay),...newBm.map(k=>saveBookmark(k,true))]);
 if(!p.data)await saveProfile();
+const tk=await sb.from('study_tasks').select('*').eq('user_id',uid).order('due_date');if(!user||user.id!==uid)return;TERR=!!tk.error;TASKS=tk.error?[]:tk.data;
 const qa=await sb.from('quiz_attempts').select('resource_id,score,total,created_at').eq('user_id',uid).order('created_at',{ascending:false});if(!user||user.id!==uid)return;ATT=qa.error?[]:qa.data;
 redraw()}
 function account(){
@@ -257,12 +287,13 @@ on('#out',async()=>{const {error}=await sb.auth.signOut();if(error)say(error.mes
 if(sb)sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{
 const next=session?session.user:null;
 if(next&&(!user||user.id!==next.id)){user=next;if(recovering)location.hash='account';route();pull()}
-else if(!next&&(user||st.owner)){user=null;ATT=[];syncNote='';if(st.owner)clearLocal();redraw()}
+else if(!next&&(user||st.owner)){user=null;ATT=[];TASKS=[];TERR=false;PE=null;PM='';syncNote='';if(st.owner)clearLocal();redraw()}
 },0)});
 Object.assign(D.fr,{"Account": "Compte", "My account": "Mon compte", "Student account": "Compte étudiant", "Sign in to keep your progress on every device.": "Connectez-vous pour retrouver votre progression sur tous vos appareils.", "Continue with Google": "Continuer avec Google", "Create account": "Créer un compte", "Forgot password?": "Mot de passe oublié ?", "Sign in": "Se connecter", "Sign out": "Se déconnecter", "Signed in as": "Connecté :", "Choose a new password": "Choisissez un nouveau mot de passe", "Save password": "Enregistrer le mot de passe", "Check your email to continue.": "Consultez vos e-mails pour continuer.", "Type your email first.": "Saisissez d’abord votre e-mail.", "Use at least 8 characters.": "Utilisez au moins 8 caractères.", "Saved to your account.": "Enregistré dans votre compte.", "Private, saved to your account.": "Privé, enregistré dans votre compte."});
 Object.assign(D.ar,{"Account": "الحساب", "My account": "حسابي", "Student account": "حساب الطالب", "Sign in to keep your progress on every device.": "سجّل الدخول للاحتفاظ بتقدمك على كل أجهزتك.", "Continue with Google": "المتابعة باستخدام Google", "Create account": "إنشاء حساب", "Forgot password?": "نسيت كلمة المرور؟", "Sign in": "تسجيل الدخول", "Sign out": "تسجيل الخروج", "Signed in as": "مسجّل الدخول باسم", "Choose a new password": "اختر كلمة مرور جديدة", "Save password": "حفظ كلمة المرور", "Check your email to continue.": "تحقق من بريدك الإلكتروني للمتابعة.", "Type your email first.": "اكتب بريدك الإلكتروني أولاً.", "Use at least 8 characters.": "استخدم 8 أحرف على الأقل.", "Saved to your account.": "محفوظ في حسابك.", "Private, saved to your account.": "خاص، محفوظ في حسابك."});
 Object.assign(D.fr,{"Answer": "Réponse", "Tap the card to see the answer.": "Touchez la carte pour voir la réponse.", "Previous": "Précédent", "Next": "Suivant", "No cards in this deck yet. The team writes one card per line as: question :: answer": "Aucune carte dans ce paquet pour le moment."});Object.assign(D.ar,{"Question": "السؤال", "Answer": "الجواب", "Tap the card to see the answer.": "اضغط على البطاقة لرؤية الجواب.", "Previous": "السابق", "Next": "التالي", "No cards in this deck yet. The team writes one card per line as: question :: answer": "لا توجد بطاقات في هذه المجموعة بعد."});
 Object.assign(D.fr,{"Submit answers": "Envoyer mes réponses", "Answer every question first.": "Répondez d’abord à toutes les questions.", "Retake quiz": "Refaire le quiz", "Score": "Score", "Best": "Meilleur", "Attempts": "Essais", "Explanation": "Explication", "Quiz results": "Résultats des quiz", "Sign in to save your quiz results.": "Connectez-vous pour enregistrer vos résultats.", "No quiz attempts yet.": "Aucun essai de quiz pour le moment.", "Could not save your result.": "Impossible d’enregistrer votre résultat.", "Result saved to your account.": "Résultat enregistré dans votre compte.", "No quizzes yet. They will appear here once the team adds them.": "Aucun quiz pour le moment.", "No questions in this quiz yet. The team writes one per line as: question :: option A | option B* :: explanation": "Aucune question dans ce quiz pour le moment."});Object.assign(D.ar,{"Submit answers": "إرسال الإجابات", "Answer every question first.": "أجب عن كل الأسئلة أولاً.", "Retake quiz": "إعادة الاختبار", "Score": "النتيجة", "Best": "الأفضل", "Attempts": "المحاولات", "Explanation": "الشرح", "Quiz results": "نتائج الاختبارات", "Sign in to save your quiz results.": "سجّل الدخول لحفظ نتائجك.", "No quiz attempts yet.": "لا توجد محاولات بعد.", "Could not save your result.": "تعذّر حفظ نتيجتك.", "Result saved to your account.": "تم حفظ النتيجة في حسابك.", "No quizzes yet. They will appear here once the team adds them.": "لا توجد اختبارات بعد.", "No questions in this quiz yet. The team writes one per line as: question :: option A | option B* :: explanation": "لا توجد أسئلة في هذا الاختبار بعد."});
+Object.assign(D.fr,{"Add a task": "Ajouter une tâche", "Edit task": "Modifier la tâche", "Task title": "Titre de la tâche", "Module": "Module", "Chapter": "Chapitre", "No module": "Aucun module", "No chapter": "Aucun chapitre", "Date": "Date", "Time (optional)": "Heure (facultatif)", "Add task": "Ajouter la tâche", "Save changes": "Enregistrer", "Cancel": "Annuler", "Edit": "Modifier", "Delete": "Supprimer", "Overdue": "En retard", "Upcoming": "À venir", "Completed": "Terminées", "Plan your study sessions and deadlines.": "Planifiez vos séances de révision et vos échéances.", "Sign in to plan your study sessions.": "Connectez-vous pour planifier vos séances de révision.", "No tasks yet. Add your first study task above.": "Aucune tâche pour le moment. Ajoutez votre première tâche ci-dessus.", "Nothing upcoming.": "Rien à venir.", "Could not load your tasks.": "Impossible de charger vos tâches.", "Could not save your task.": "Impossible d’enregistrer votre tâche.", "Task title is required.": "Le titre de la tâche est obligatoire.", "Choose a date.": "Choisissez une date.", "Your next study tasks": "Vos prochaines tâches", "Nothing scheduled yet.": "Rien de prévu pour le moment.", " Sign in to plan your study with the Study Planner.": " Connectez-vous pour planifier vos révisions."});Object.assign(D.ar,{"Add a task": "إضافة مهمة", "Edit task": "تعديل المهمة", "Task title": "عنوان المهمة", "Module": "الوحدة", "Chapter": "الفصل", "No module": "بدون وحدة", "No chapter": "بدون فصل", "Date": "التاريخ", "Time (optional)": "الوقت (اختياري)", "Add task": "أضف المهمة", "Save changes": "حفظ", "Cancel": "إلغاء", "Edit": "تعديل", "Delete": "حذف", "Overdue": "متأخرة", "Upcoming": "القادمة", "Completed": "المنجزة", "Plan your study sessions and deadlines.": "خطّط لحصص المراجعة ومواعيدك.", "Sign in to plan your study sessions.": "سجّل الدخول لتخطيط حصص المراجعة.", "No tasks yet. Add your first study task above.": "لا توجد مهام بعد. أضف أول مهمة أعلاه.", "Nothing upcoming.": "لا شيء قادم.", "Could not load your tasks.": "تعذّر تحميل مهامك.", "Could not save your task.": "تعذّر حفظ مهمتك.", "Task title is required.": "عنوان المهمة مطلوب.", "Choose a date.": "اختر تاريخاً.", "Your next study tasks": "مهامك القادمة", "Nothing scheduled yet.": "لا شيء مجدول بعد.", " Sign in to plan your study with the Study Planner.": " سجّل الدخول لتخطيط دراستك."});
 const RX={};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-fca]');if(!b)return;const r=DB.res.find(x=>x.id===b.dataset.id),el=r&&document.getElementById('fc-'+r.id);if(!el)return;const cs=cards(r),s=FC[r.id]||(FC[r.id]={i:0,f:false}),a=b.dataset.fca;
 if(a==='flip')s.f=!s.f;else if(cs.length){s.i=(s.i+(a==='next'?1:-1)+cs.length)%cs.length;s.f=false}el.innerHTML=fcInner(r);tr(el);const nb=el.querySelector('[data-fca="'+a+'"]');if(nb)nb.focus()});
@@ -275,6 +306,19 @@ s.score=qs.filter((q,i)=>s.sel[i]===q.a).length;s.done=true;s.msg=user?'':'Sign 
 if(user){const row={user_id:user.id,resource_id:r.id,score:s.score,total:qs.length},{error}=await sb.from('quiz_attempts').insert(row);
 if(error){s.msg='Could not save your result.'}else{s.msg='Result saved to your account.';ATT.unshift({resource_id:r.id,score:row.score,total:row.total,created_at:new Date().toISOString()})}
 if(el.isConnected&&s.done){el.innerHTML=qzInner(r);tr(el)}}}});
+document.addEventListener('change',e=>{if(e.target.id==='pm'&&$('#pc'))$('#pc').innerHTML=chOpts(e.target.value,'')});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-pl]');if(!b||!user)return;const a=b.dataset.pl,id=b.dataset.id,
+list=()=>{const el=$('#pll');if(el){el.innerHTML=plList();tr(el)}},form=()=>{const el=$('#plf');if(el){el.innerHTML=plForm();tr(el)}},
+say=m=>{PM=m;const x=$('#plm');if(x){x.textContent=m;tr(x)}};
+if(a==='toggle'){const t=TASKS.find(x=>x.id===id);if(!t)return;t.done=!t.done;list();const {error}=await sb.from('study_tasks').update({done:t.done}).eq('id',id).eq('user_id',user.id);if(error){t.done=!t.done;list();say('Could not save your task.')}}
+else if(a==='edit'){PE=id;PM='';form();const f=$('#pt');if(f){f.focus();f.scrollIntoView({block:'center'})}}
+else if(a==='cancel'){PE=null;PM='';form()}
+else if(a==='del'){if(!confirm('Delete this task?'))return;const {error}=await sb.from('study_tasks').delete().eq('id',id).eq('user_id',user.id);if(error)return say('Could not save your task.');TASKS=TASKS.filter(x=>x.id!==id);if(PE===id){PE=null;form()}list()}
+else if(a==='save'){const title=$('#pt').value.trim(),due_date=$('#pd').value;if(!title)return say('Task title is required.');if(!due_date)return say('Choose a date.');
+const row={title,module_key:$('#pm').value||null,chapter_id:$('#pc').value||null,due_date,due_time:$('#ptm').value||null};b.disabled=true;
+if(PE){const {error}=await sb.from('study_tasks').update(row).eq('id',PE).eq('user_id',user.id);b.disabled=false;if(error)return say('Could not save your task.');Object.assign(TASKS.find(x=>x.id===PE),row)}
+else{const {data,error}=await sb.from('study_tasks').insert({...row,user_id:user.id}).select().single();b.disabled=false;if(error||!data)return say('Could not save your task.');TASKS.push(data)}
+PE=null;PM='';form();list()}});
 function tr(root){const d=D[st.lang];if(!d)return;if(!RX[st.lang])RX[st.lang]=new RegExp(Object.keys(d).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&n.parentElement.closest('[data-nt]')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});let n;while(n=w.nextNode())n.nodeValue=n.nodeValue.replace(RX[st.lang],k=>d[k])}
 window.addEventListener('hashchange',route);applyTheme();tr($('#acc'));route();loadDB().then(route);
 </script>
