@@ -230,10 +230,31 @@ function progress(){return `<h1>My Progress</h1><p class="sub">${user?'Private, 
 <h2>Streak milestones</h2><div class="row">${[3,7,14,30,60].map(n=>`<span class="chip ${longest()>=n?'on':''}">${longest()>=n?'🔥 ':''}${n} days</span>`).join('')}</div>
 <h2>Quiz results</h2>${quizResults()}
 <h2>Readiness</h2>${empty('Readiness is calculated from lessons, quizzes, exercises and mock exams. It unlocks as those features arrive (Phases 2–4).')}<p class="sub" style="margin-top:12px">Scale: 0–49 Needs more revision · 50–69 Developing · 70–84 Good progress · 85–100 Strong preparation</p>`}
+const L3=(a,b,c)=>st.lang==='fr'?b:st.lang==='ar'?c:a;
+const LF={sem:0,mod:''};
+const LIB={videos:{types:['video_ai','video_youtube'],sub:()=>L3('Video lessons for every module, filtered by semester and module.','Des vidéos de cours pour chaque module, filtrées par semestre et module.','دروس فيديو لكل وحدة، مع تصفية حسب الفصل والوحدة.'),none:()=>L3('No videos yet. They will appear here once the team adds them.','Aucune vidéo pour le moment.','لا توجد فيديوهات بعد.')},
+td:{types:['exercise','correction'],sub:()=>L3('Exercises and their corrections, by module and chapter.','Les exercices et leurs corrections, par module et par chapitre.','التمارين وتصحيحاتها حسب الوحدة والفصل.'),none:()=>L3('No exercises yet. They will appear here once the team adds them.','Aucun exercice pour le moment.','لا توجد تمارين بعد.')},
+exams:{types:['past_exam','mock_exam'],sub:()=>L3('Past papers and mock exams by module, with upcoming exam dates.','Anciens sujets et examens blancs par module, avec les prochaines dates d’examen.','امتحانات سابقة وامتحانات تجريبية حسب الوحدة، مع مواعيد الامتحانات القادمة.'),none:()=>L3('No past papers or mock exams yet. They will appear here once the team adds them.','Aucun sujet d’examen pour le moment.','لا توجد امتحانات بعد.')}};
+const TL={exercise:['Exercise','Exercice','تمرين'],correction:['Correction','Correction','تصحيح'],past_exam:['Past exam','Ancien sujet','امتحان سابق'],mock_exam:['Mock exam','Examen blanc','امتحان تجريبي'],video_ai:['AI video','Vidéo IA','فيديو بالذكاء الاصطناعي'],video_youtube:['YouTube video','Vidéo YouTube','فيديو يوتيوب']};
+function libCard(r){const ch=DB.chap.find(c=>c.id===r.chapter_id),m=ch&&MODS.find(x=>DB.mods[x.id]===ch.module_id),t=TL[r.type]?`<span class="tag" data-nt>${L3(...TL[r.type])}</span> `:'',
+c=ch&&m?`<a class="tag" data-nt href="#${m.id}/${ch.id}">${esc(ch.title)}</a> `:'';return resCard(r).replace('<div class="card">','<div class="card">'+t+c)}
+function libBody(k){const cf=LIB[k],mods=MODS.filter(m=>!LF.sem||m.sem===LF.sem);if(LF.mod&&!mods.some(m=>m.id===LF.mod))LF.mod='';
+const chips=[0,1,2].map(v=>`<button class="chip ${LF.sem===v?'on':''}" data-nt data-lsem="${v}">${v?L3('Semester','Semestre','الفصل')+' '+v:L3('All','Tous','الكل')}</button>`).join(' ');
+const sel=`<select class="f" id="lmod" data-k="${k}" aria-label="Module" style="max-width:280px"><option value="" data-nt>${L3('All modules','Tous les modules','كل الوحدات')}</option>${mods.map(m=>`<option value="${m.id}" ${m.id===LF.mod?'selected':''}>${LF.sem?'':'S'+m.sem+' · '}${m.name}</option>`).join('')}</select>`;
+let body;if(DB.ok===null)body=empty('Loading\u2026');else if(DB.ok===false)body=empty('Could not load content. Check your connection and refresh the page.');
+else{const ord=cf.types,rs=DB.res.filter(r=>ord.includes(r.type)),pos=id=>{const c=DB.chap.find(x=>x.id===id);return c?c.position||0:9999};
+const groups=mods.filter(m=>!LF.mod||m.id===LF.mod).map(m=>[m,rs.filter(r=>r.module_id===DB.mods[m.id]).sort((a,b)=>pos(a.chapter_id)-pos(b.chapter_id)||ord.indexOf(a.type)-ord.indexOf(b.type)||String(a.title).localeCompare(b.title))]).filter(g=>g[1].length);
+body=groups.length?groups.map(([m,l])=>`<h2>${m.name} <span class="tag">S${m.sem}</span></h2><div class="grid">${l.map(libCard).join('')}</div>`).join(''):empty(cf.none())}
+let ex='';if(k==='exams'&&DB.ok){const td=ld(),l=(DB.exams||[]).filter(x=>x.due_date>=td).sort((a,b)=>a.due_date.localeCompare(b.due_date));
+if(l.length)ex=`<h2>${L3('Upcoming exam dates','Prochaines dates d’examen','مواعيد الامتحانات القادمة')}</h2><div class="grid">${l.map(x=>`<div class="card"><b data-nt>${esc(x.title)}</b> ${x.kind?`<span class="tag" data-nt>${esc(x.kind)}</span>`:''}<div data-nt style="font-size:13px;color:var(--mute)">${esc(modName(x.module_id))} · ${esc(fd(x.due_date))}</div></div>`).join('')}</div>`}
+return `<div class="row" style="margin:6px 0 10px">${chips}${sel}</div>${ex}${body}`}
+function libPage(k){return `<h1>${PH[k][1]}</h1><p class="sub" data-nt>${LIB[k].sub()}</p><div id="lib" data-k="${k}">${libBody(k)}</div>`}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-lsem]'),el=$('#lib');if(!b||!el)return;LF.sem=+b.dataset.lsem;LF.mod='';el.innerHTML=libBody(el.dataset.k);tr(el)});
+document.addEventListener('change',e=>{const el=$('#lib');if(e.target.id!=='lmod'||!el)return;LF.mod=e.target.value;el.innerHTML=libBody(el.dataset.k);tr(el)});
 function ph(k){const [p,t,d]=PH[k];return `<h1>${t}</h1><p class="sub">${d}</p>${empty(`Planned for <b>Phase ${p}</b>. No placeholder content is shown as real material.`)}`}
 function route(){const h=location.hash.slice(1)||'home';const [h0,cid]=h.split('/');let m=MODS.find(x=>x.id===h0),k=m?'modules':h;
 $('#nav').innerHTML=NAV.map(([i,t])=>`<a href="#${i}" class="${i===k?'on':''}">${t}</a>`).join('');
-app.innerHTML=m?(cid?chapterPage(m,cid):module(m)):h==='modules'?modules():h==='admin'?'<div id="adm"></div>':h==='account'?account():h==='bookmarks'?bookmarks():h==='progress'?progress():h==='quizzes'?quizzesPage():h==='planner'?planner():PH[h]?ph(h):home();if(h==='admin')admin();if(h==='account')bindAccount();tr($('#nav'));tr(app);scrollTo(0,0)}
+app.innerHTML=m?(cid?chapterPage(m,cid):module(m)):h==='modules'?modules():h==='admin'?'<div id="adm"></div>':h==='account'?account():h==='bookmarks'?bookmarks():h==='progress'?progress():h==='quizzes'?quizzesPage():h==='planner'?planner():LIB[h]?libPage(h):PH[h]?ph(h):home();if(h==='admin')admin();if(h==='account')bindAccount();tr($('#nav'));tr(app);scrollTo(0,0)}
 document.addEventListener('click',e=>{const t=e.target;
 if(t.dataset.bm){e.preventDefault();e.stopPropagation();const i=st.bm.indexOf(t.dataset.bm);i<0?st.bm.push(t.dataset.bm):st.bm.splice(i,1);save();saveBookmark(t.dataset.bm,i<0);const y=scrollY;route();scrollTo(0,y)}
 else if(t.dataset.sem){st.sem=+t.dataset.sem;save();saveProfile();route()}
