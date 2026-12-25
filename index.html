@@ -108,7 +108,7 @@ if(okU(r.url)&&!media)links+=`<a class="btn" style="display:inline-block;text-de
 const credit=r.source_note?`<div data-nt style="font-size:12px;color:var(--mute);margin-top:8px">Source: ${esc(r.source_note)}</div>`:'';
 const txt=r.content&&r.content.text?`<div data-nt style="white-space:pre-wrap;margin-top:10px;font-size:14px">${esc(r.content.text)}</div>`:'';
 return `<div class="card"><span class="tag">${esc(LAB[r.source_label]||'')}</span> <span class="tag">${esc(r.language).toUpperCase()}</span>${r.status==='draft'?' <span class="tag">Draft</span>':''}<h3 data-nt style="margin:10px 0 4px">${esc(r.title)}</h3><div data-nt style="color:var(--mute);font-size:13px">${esc(r.description||'')}</div>${txt}${media}${links}${credit}</div>`}
-const FC={},QZ={};let ATT=[],TASKS=[],TERR=false,PE=null,PM='',PRE=null;
+const FC={},QZ={};let CR={},ATT=[],TASKS=[],TERR=false,PE=null,PM='',PRE=null;
 const pad=n=>String(n).padStart(2,'0'),ld=()=>{const d=new Date();return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())};
 function fd(x){const [y,m,d]=x.split('-').map(Number);return new Date(y,m-1,d).toLocaleDateString(st.lang||'en',{weekday:'short',day:'numeric',month:'short',year:'numeric'})}
 const tkey=t=>t.due_date+(t.due_time||'');
@@ -137,20 +137,42 @@ function upcoming(){const td=ld(),ex=(DB.exams||[]).filter(x=>x.due_date>=td).so
 nt=user?TASKS.filter(t=>!t.done&&t.due_date>=td).sort((a,b)=>tkey(a).localeCompare(tkey(b))).slice(0,3):[];
 if(!ex.length&&!nt.length)return empty('Nothing scheduled yet.'+(user?'':' Sign in to plan your study with the Study Planner.'));
 return (ex.length?`<div class="grid">${ex.map(x=>`<div class="card"><b data-nt>${esc(x.title)}</b> ${x.kind?`<span class="tag" data-nt>${esc(x.kind)}</span>`:''}<div data-nt style="font-size:13px;color:var(--mute)">${esc(modName(x.module_id))} · ${esc(fd(x.due_date))}</div></div>`).join('')}</div>`:'')+(nt.length?`<h3>Your next study tasks</h3><div class="grid">${nt.map(t=>`<a class="card" href="#planner"><b data-nt>${esc(t.title)}</b><div data-nt style="font-size:13px;color:var(--mute)">${esc(fd(t.due_date))}${t.due_time?' · '+esc(t.due_time.slice(0,5)):''}</div></a>`).join('')}</div>`:'')}
+const norm=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}]+/gu,' ').trim();
+const h32=x=>{let h=5381;for(const c of x)h=((h<<5)+h+c.codePointAt(0))>>>0;return h.toString(36)};
+const shuf=a=>{a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const QT=['mcq','tf','fill','short'],QD=['easy','medium','hard'];
+function parseQLine(l){let t='mcq',d='medium';const pm=l.match(/^\s*\[(mcq|tf|fill|short)?(?:\|(easy|medium|hard))?\]\s*/i);
+if(pm){l=l.slice(pm[0].length);if(pm[1])t=pm[1].toLowerCase();if(pm[2])d=pm[2].toLowerCase()}
+const p=l.split('::');if(p.length<2)return null;const q=p[0].trim();if(!q)return null;const e=p.slice(2).join('::').trim();
+if(t==='fill'){const ans=p[1].split('/').map(v=>v.trim()).filter(Boolean);return ans.length?{t,d,q,o:[],a:-1,ans,m:ans[0],e}:null}
+if(t==='short'){const m=p[1].trim();return m?{t,d,q,o:[],a:-1,ans:[],m,e}:null}
+const raw=p[1].split('|').map(v=>v.trim()),a=raw.map((v,i)=>v.endsWith('*')?i:-1).filter(i=>i>=0);
+if(raw.length<2||a.length!==1||raw.some(v=>!v.replace(/\*$/,'').trim()))return null;return {t,d,q,o:raw.map(v=>v.replace(/\*$/,'').trim()),a:a[0],ans:[],m:'',e}}
 function quizQs(r){const c=r.content||{};
-if(Array.isArray(c.questions))return c.questions.map(x=>({q:String(x.q||x.question||'').trim(),o:(x.options||x.o||[]).map(v=>String(v).trim()),a:+x.answer,e:String(x.explanation||x.e||'').trim()})).filter(x=>x.q&&x.o.length>1&&x.a>=0&&x.a<x.o.length);
-return String(c.text||'').split(/\r?\n/).map(l=>{const p=l.split('::');if(p.length<2)return null;const raw=p[1].split('|').map(v=>v.trim()),a=raw.map((v,i)=>v.endsWith('*')?i:-1).filter(i=>i>=0);
-if(raw.length<2||a.length!==1||raw.some(v=>!v.replace(/\*$/,'').trim()))return null;return {q:p[0].trim(),o:raw.map(v=>v.replace(/\*$/,'').trim()),a:a[0],e:p.slice(2).join('::').trim()}}).filter(x=>x&&x.q)}
+if(Array.isArray(c.questions))return c.questions.map(x=>({t:QT.includes(x.t)?x.t:'mcq',d:QD.includes(x.d)?x.d:'medium',q:String(x.q||x.question||'').trim(),o:(x.options||x.o||[]).map(v=>String(v).trim()),a:+x.answer,ans:[],m:'',e:String(x.explanation||x.e||'').trim()})).filter(x=>x.q&&x.o.length>1&&x.a>=0&&x.a<x.o.length);
+return String(c.text||'').split(/\r?\n/).map(parseQLine).filter(Boolean)}
 function attOf(id){return ATT.filter(a=>a.resource_id===id)}
-function qzInner(r){const qs=quizQs(r),s=QZ[r.id]||(QZ[r.id]={sel:[],done:false,msg:''}),ch=DB.chap.find(c=>c.id===r.chapter_id);
+const DL={easy:['Easy','Facile','سهل'],medium:['Medium','Moyen','متوسط'],hard:['Hard','Difficile','صعب']};
+function fillOk(q,v){const n=x=>String(x||'').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^\p{L}\p{N}.,\-]+/gu,' ').replace(/[.,]+$/,'').trim(),a=n(v);if(!a)return false;
+return q.ans.some(x=>{const b=n(x);if(a===b)return true;const na=+a.replace(',','.'),nb=+b.replace(',','.');return b!==''&&!isNaN(na)&&!isNaN(nb)&&Math.abs(na-nb)<1e-9})}
+function qzStart(r,diff){const qs=quizQs(r),idx=qs.map((q,i)=>i).filter(i=>!diff||diff==='all'||qs[i].d===diff),s={diff:diff||'all',order:shuf(idx),om:{},sel:{},txt:{},done:false,msg:''};idx.forEach(i=>{s.om[i]=shuf(qs[i].o.map((o,k)=>k))});QZ[r.id]=s;return s}
+function qzInner(r){const qs=quizQs(r),ch=DB.chap.find(c=>c.id===r.chapter_id);
 const head=`${ch?`<span class="tag" data-nt>${esc(ch.title)}</span> `:''}<h3 data-nt style="margin:8px 0 4px">${esc(r.title)}</h3><div data-nt style="color:var(--mute);font-size:13px">${esc(r.description||'')}</div>`;
 if(!qs.length)return head+`<div class="empty" style="margin-top:10px">No questions in this quiz yet. The team writes one per line as: question :: option A | option B* :: explanation</div>`;
-const at=attOf(r.id),best=at.length?Math.max(...at.map(a=>a.score/a.total)):null,b=at.length?at.reduce((m,a)=>a.score/a.total>m.score/m.total?a:m):null;
+const s=QZ[r.id]||qzStart(r),ord=s.order.filter(i=>qs[i]),ds=QD.filter(d=>qs.some(q=>q.d===d));
+const chips=ds.length>1&&!s.done?`<div class="row" style="margin-top:8px" data-nt>${['all',...ds].map(d=>`<button class="chip ${s.diff===d?'on':''}" data-qza="diff" data-d="${d}" data-id="${r.id}">${d==='all'?L3('All','Tous','الكل'):L3(...DL[d])}</button>`).join(' ')}</div>`:'';
+const at=attOf(r.id),b=at.length?at.reduce((m,a)=>a.score/a.total>m.score/m.total?a:m):null;
 const stat=b?`<div style="font-size:13px;margin-top:6px"><span>Best</span>: ${b.score} / ${b.total} · <span>Attempts</span>: ${at.length}</div>`:'';
-const body=qs.map((q,qi)=>`<div style="margin-top:16px"><b data-nt>${qi+1}. ${esc(q.q)}</b>${q.o.map((o,oi)=>{let c='',mk='';if(s.done){if(oi===q.a){c='ok';mk='✓ '}else if(s.sel[qi]===oi){c='bad';mk='✗ '}}else if(s.sel[qi]===oi)c='sel';
-return `<button class="qo ${c}" data-nt data-qza="pick" data-id="${r.id}" data-q="${qi}" data-o="${oi}" aria-pressed="${s.sel[qi]===oi}" ${s.done?'disabled':''}>${mk}${esc(o)}</button>`}).join('')}${s.done&&q.e?`<div style="margin-top:8px;font-size:14px"><b>Explanation</b>: <span data-nt>${esc(q.e)}</span></div>`:''}</div>`).join('');
-const foot=s.done?`<div class="n" style="font-size:26px;font-weight:800;margin-top:18px"><span>Score</span>: ${s.score} / ${qs.length}</div><div data-nt style="color:var(--mute);font-size:13px;margin:4px 0 10px">${esc(s.msg)}</div><button class="btn" data-qza="retake" data-id="${r.id}">Retake quiz</button>`:`<div style="margin-top:18px"><button class="btn" data-qza="submit" data-id="${r.id}">Submit answers</button> <span data-nt style="color:#d64545;font-size:13px">${esc(s.msg)}</span></div>`;
-return head+stat+body+foot}
+const body=ord.map((i,n)=>{const q=qs[i];let inner='',ok=null;
+if(q.t==='fill'){ok=s.done&&fillOk(q,s.txt[i]);inner=`<input class="f" data-qzi="${r.id}" data-q="${i}" value="${esc(s.txt[i]||'')}" ${s.done?'disabled':''} aria-label="Answer">`+(s.done?`<div data-nt style="font-size:14px">${ok?'✓':'✗ '+esc(L3('Answer','Réponse','الجواب'))+': '+esc(q.ans.join(' / '))}</div>`:'')}
+else if(q.t==='short'){inner=`<textarea class="f" rows="2" data-qzi="${r.id}" data-q="${i}" ${s.done?'disabled':''} aria-label="Answer">${esc(s.txt[i]||'')}</textarea>`+(s.done?`<div data-nt style="font-size:14px"><b>${esc(L3('Model answer','Réponse type','الجواب النموذجي'))}</b>: ${esc(q.m)}</div>`:'')}
+else inner=(s.om[i]||q.o.map((o,k)=>k)).map(oi=>{const o=q.o[oi];let c='',mk='';if(s.done){if(oi===q.a){c='ok';mk='✓ '}else if(s.sel[i]===oi){c='bad';mk='✗ '}}else if(s.sel[i]===oi)c='sel';
+return `<button class="qo ${c}" data-nt data-qza="pick" data-id="${r.id}" data-q="${i}" data-o="${oi}" aria-pressed="${s.sel[i]===oi}" ${s.done?'disabled':''}>${mk}${esc(o)}</button>`}).join('');
+return `<div style="margin-top:16px"><b data-nt>${n+1}. ${esc(q.q)}</b> <span class="tag" data-nt>${esc(L3(...DL[q.d]))}</span>${inner}${s.done&&q.e?`<div style="margin-top:8px;font-size:14px"><b>Explanation</b>: <span data-nt>${esc(q.e)}</span></div>`:''}</div>`}).join('');
+const sc=s.done&&s.total>0?`<div class="n" style="font-size:26px;font-weight:800;margin-top:18px"><span>Score</span>: ${s.score} / ${s.total}</div>`:'';
+const note=s.done&&ord.some(i=>qs[i].t==='short')?`<div data-nt style="font-size:13px;margin-top:6px">${esc(L3('Short answers are for self-check: compare with the model answers.','Les réponses courtes sont à vérifier vous-même avec les réponses types.','الإجابات القصيرة للمراجعة الذاتية: قارنها بالإجابات النموذجية.'))}</div>`:'';
+const foot=s.done?`${sc}${note}<div data-nt style="color:var(--mute);font-size:13px;margin:4px 0 10px">${esc(s.msg)}</div><button class="btn" data-qza="retake" data-id="${r.id}">Retake quiz</button>`:`<div style="margin-top:18px"><button class="btn" data-qza="submit" data-id="${r.id}">Submit answers</button> <span data-nt style="color:#d64545;font-size:13px">${esc(s.msg)}</span></div>`;
+return head+stat+chips+body+foot}
 const qzDeck=r=>`<div class="card" id="qz-${r.id}">${qzInner(r)}</div>`;
 function quizResults(){if(!user)return empty('Sign in to save your quiz results.');if(!ATT.length)return empty('No quiz attempts yet.');
 const ids=[...new Set(ATT.map(a=>a.resource_id))],rows=ids.map(id=>{const r=DB.res.find(x=>x.id===id);if(!r)return '';const at=attOf(id),b=at.reduce((m,a)=>a.score/a.total>m.score/m.total?a:m);return `<div class="card"><h3 data-nt style="margin:0 0 4px">${esc(r.title)}</h3><div style="font-size:14px"><span>Best</span>: ${b.score} / ${b.total} · <span>Attempts</span>: ${at.length}</div></div>`}).join('');
@@ -160,12 +182,18 @@ else{const qz=DB.res.filter(r=>r.type==='quiz');body=qz.length?MODS.filter(m=>qz
 return `<h1>Quizzes</h1><p class="sub">Interactive quizzes with instant feedback.</p>${body}`}
 function cards(r){const c=r.content||{};if(Array.isArray(c.cards))return c.cards.map(x=>[String(x.front||x.q||'').trim(),String(x.back||x.a||'').trim()]).filter(x=>x[0]&&x[1]);
 return String(c.text||'').split(/\r?\n/).map(l=>{const i=l.indexOf('::');return i<0?null:[l.slice(0,i).trim(),l.slice(i+2).trim()]}).filter(x=>x&&x[0]&&x[1])}
-function fcInner(r){const cs=cards(r),s=FC[r.id]||(FC[r.id]={i:0,f:false}),ch=DB.chap.find(c=>c.id===r.chapter_id);
+const ckey=f=>h32(norm(f));
+function fcInner(r){const cs=cards(r),s=FC[r.id]||(FC[r.id]={p:0,f:false,only:false}),rv=CR[r.id]||{},ch=DB.chap.find(c=>c.id===r.chapter_id);
 const head=`${ch?`<span class="tag" data-nt>${esc(ch.title)}</span> `:''}<h3 data-nt style="margin:8px 0 4px">${esc(r.title)}</h3><div data-nt style="color:var(--mute);font-size:13px">${esc(r.description||'')}</div>`;
 if(!cs.length)return head+`<div class="empty" style="margin-top:10px">No cards in this deck yet. The team writes one card per line as: question :: answer</div>`;
-if(s.i>=cs.length)s.i=0;const [q,a]=cs[s.i];
-return head+`<button class="fcf" data-fca="flip" data-id="${r.id}" aria-label="Flip card"><span class="tag">${s.f?'Answer':'Question'}</span><div data-nt class="fct">${esc(s.f?a:q)}</div><div style="color:var(--mute);font-size:12px">${s.f?'':'Tap the card to see the answer.'}</div></button>
-<div class="row" style="margin-top:10px;justify-content:space-between"><button class="ib" data-fca="prev" data-id="${r.id}">Previous</button><span data-nt style="font-size:13px;color:var(--mute)">${s.i+1} / ${cs.length}</span><button class="ib" data-fca="next" data-id="${r.id}">Next</button></div>`}
+const kn=cs.filter(c=>rv[ckey(c[0])]==='known').length,hd=cs.filter(c=>rv[ckey(c[0])]==='hard').length,idx=cs.map((c,i)=>i).filter(i=>!s.only||rv[ckey(cs[i][0])]==='hard');
+const stat=user?`<div data-nt style="font-size:13px;margin-top:6px">${L3('Known','Connues','معروفة')}: ${kn} · ${L3('Hard','Difficiles','صعبة')}: ${hd} / ${cs.length}</div>`:'';
+const only=user&&(hd>0||s.only)?`<button class="ib" data-nt data-fca="only" data-id="${r.id}" style="margin-top:8px">${s.only?L3('Show all cards','Voir toutes les cartes','عرض كل البطاقات'):L3('Review hard cards','Revoir les cartes difficiles','مراجعة البطاقات الصعبة')}</button>`:'';
+if(!idx.length)return head+stat+only+`<div class="empty" data-nt style="margin-top:10px">${L3('No hard cards left.','Plus de cartes difficiles.','لا توجد بطاقات صعبة.')}</div>`;
+if(s.p>=idx.length)s.p=0;const i=idx[s.p],[q,a]=cs[i],st=rv[ckey(q)];
+const rate=s.f?(user?`<div class="row" style="margin-top:10px;justify-content:center"><button class="ib" data-nt data-fca="hard" data-id="${r.id}">${L3('Hard','Difficile','صعبة')}</button><button class="btn" data-nt data-fca="known" data-id="${r.id}">${L3('Known','Connue','معروفة')}</button></div>`:`<div data-nt style="font-size:13px;color:var(--mute);margin-top:8px;text-align:center">${L3('Sign in to track known and hard cards.','Connectez-vous pour suivre vos cartes.','سجّل الدخول لتتبع بطاقاتك.')}</div>`):'';
+return head+stat+only+`<button class="fcf" data-fca="flip" data-id="${r.id}" aria-label="Flip card"><span class="tag">${s.f?'Answer':'Question'}</span>${st?` <span class="tag" data-nt>${st==='known'?L3('Known','Connue','معروفة'):L3('Hard','Difficile','صعبة')}</span>`:''}<div data-nt class="fct">${esc(s.f?a:q)}</div><div style="color:var(--mute);font-size:12px">${s.f?'':'Tap the card to see the answer.'}</div></button>
+<div class="row" style="margin-top:10px;justify-content:space-between"><button class="ib" data-fca="prev" data-id="${r.id}">Previous</button><span data-nt style="font-size:13px;color:var(--mute)">${s.p+1} / ${idx.length}</span><button class="ib" data-fca="next" data-id="${r.id}">Next</button></div>${rate}`}
 const fcDeck=r=>`<div class="card" id="fc-${r.id}">${fcInner(r)}</div>`;
 function tabBody(m,tab){
 if(DB.ok===null)return empty('Loading\u2026');
@@ -185,16 +213,82 @@ return `${back}<h1 data-nt style="margin:8px 0 6px">${esc(c.title)}</h1><div cla
 document.addEventListener('click',e=>{const b=e.target.closest('[data-plc]');if(!b)return;const c=DB.chap.find(x=>x.id===b.dataset.plc),m=c&&MODS.find(x=>DB.mods[x.id]===c.module_id);if(!m)return;window._plPre={title:'Study: '+c.title,module_key:m.id,chapter_id:c.id};location.hash='planner'});
 const modOpts=()=>MODS.map(m=>`<option value="${m.id}">S${m.sem} \u00b7 ${m.name}</option>`).join('');
 const opt=(a,f)=>a.map(x=>`<option value="${x}">${f?f(x):x}</option>`).join('');
+
+// ---- Study engine: rule-based drafts + team review (no paid services) ----
+let GEN=[],GENERR='',GF={st:'pending',ch:''};
+const LG={fr:{which:'Quel terme correspond à cette définition :',q:'?',tf:'Vrai ou faux :',T:'Vrai',F:'Faux',define:'Définissez :',formulaQ:'Donnez la formule ou la propriété :',correct:'Définition correcte :'},
+en:{which:'Which term matches this definition:',q:'?',tf:'True or false:',T:'True',F:'False',define:'Define:',formulaQ:'Give the formula or property:',correct:'Correct definition:'},
+ar:{which:'أي مصطلح يطابق هذا التعريف:',q:'؟',tf:'صح أم خطأ:',T:'صحيح',F:'خطأ',define:'عرّف:',formulaQ:'اذكر الصيغة أو الخاصية:',correct:'التعريف الصحيح:'}};
+function loadPdfJs(){return new Promise((res,rej)=>{if(window.pdfjsLib)return res();const sc=document.createElement('script');sc.src='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js';sc.onload=()=>{pdfjsLib.GlobalWorkerOptions.workerSrc='https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';res()};sc.onerror=()=>rej(new Error('Could not load the PDF reader.'));document.head.appendChild(sc)})}
+async function srcText(r){const t=r.content&&r.content.text?String(r.content.text):'';if(t.replace(/\s+/g,'').length>=200)return t;
+if(r.file_path&&/\.pdf$/i.test(r.file_path)){await loadPdfJs();const {data,error}=await sb.storage.from('resources').download(r.file_path);if(error)throw new Error(error.message);
+const pdf=await pdfjsLib.getDocument({data:await data.arrayBuffer()}).promise,out=[];
+for(let n=1;n<=Math.min(pdf.numPages,150);n++){const tc=await(await pdf.getPage(n)).getTextContent();let y=null,line='';const ls=[];tc.items.forEach(it=>{const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>2){ls.push(line);line=''}y=yy;line+=it.str+' '});ls.push(line);out.push(ls.join('\n'))}return out.join('\n')}
+return t}
+function extractTerms(text){
+const BAD=/^(exemple|example|remarque|remark|note|exercice|exercise|question|solution|correction|figure|tableau|table|r[eé]ponse|answer|preuve|proof|d[eé]monstration|chapitre|chapter|page|sommaire|contents)\b/i;
+const raw=String(text).replace(/\r/g,'').split(/\n+/).map(l=>l.replace(/\s+/g,' ').trim()).filter(l=>l.length>=12),lines=[];
+raw.forEach(l=>{if(l.length<=300)lines.push(l);else l.split(/(?<=[.!?؟])\s+/).forEach(x=>{if(x.length>=12&&x.length<=300)lines.push(x.trim())})});
+const out=[],seen=new Set();
+const add=(term,def,sent,kind)=>{term=term.replace(/^[\d.)\s\-•*]+/,'').replace(/[«»"“”]/g,'').trim();term=term.replace(/^(?:un|une|le|la|les|l['’]|des|du|the|a|an)\s+/i,'');def=def.replace(/\s+/g,' ').trim().replace(/[;,]$/,'');
+if(!term||term.length<2||term.split(' ').length>7||/[?=]/.test(term)||BAD.test(term))return;
+if(def.length>260||/\?/.test(def))return;if(kind!=='formula'&&(def.split(' ').length<3||def.length<12))return;if(kind==='formula'&&def.length<4)return;
+const k=norm(term);if(!k||seen.has(k))return;seen.add(k);out.push({term,def,sent,kind})};
+const p3=l=>{const m=l.match(/^([A-ZÀ-ÖØ-Ý][^.,;:()=]{1,60}?)\s+(?:est|sont|désigne|designe|correspond à|représente|represente|is|are|refers to|means|represents)\s+(.{12,240}?)\.?$/);return m?[m[1],m[2]]:null},
+p2=l=>{const m=l.match(/^([^:=]{2,60}?)\s*:\s+(.{15,260})$/);return m?[m[1],m[2]]:null};
+for(const l of lines){if(BAD.test(l)&&!/^d[eé]finition/i.test(l))continue;let m;
+if(m=l.match(/^(formule|formula|propri[eé]t[eé]|property|th[eé]or[eè]me|theorem|r[eè]gle|rule|loi|law)\s*(?:n?°?\s*[\d.]+)?\s*(?:de |du |des |d['’]|of )?([^:=]{2,60}?)\s*:\s*(.{4,200})$/i)){add(m[1].toLowerCase()+' '+m[2],m[3],l,'formula');continue}
+if(m=l.match(/^d[eé]finition\s*(?:n?°?\s*[\d.]+)?\s*[:.\-–—]?\s*(.+)$/i)){const x=p3(m[1])||p2(m[1]);if(x)add(x[0],x[1],m[1],'def');continue}
+const c=l.indexOf(':'),x=(c>0&&c<=60?p2(l):null)||p3(l);if(x)add(x[0],x[1],l,'def')}
+return out}
+function buildDrafts(text,lang,have){const C=extractTerms(text).slice(0,60),L=LG[lang]||LG.fr,items=[],terms=C.map(c=>c.term),cl=x=>String(x).replace(/::/g,':').replace(/\|/g,'¦').replace(/\s+/g,' ').trim(),clc=x=>String(x).replace(/::/g,':').replace(/\s+/g,' ').trim();let dup=0;
+const push=(kind,line,qtext,t,excerpt)=>{const hash=h32(norm(qtext)+(kind==='question'?t:''));if(have.has(kind+hash)){dup++;return}have.add(kind+hash);items.push({kind,line,hash,note:'Rule-based draft: check it against the source.',excerpt:String(excerpt||'').slice(0,300)})};
+C.forEach((c,i)=>{const T=cl(c.term),D=cl(c.def);push('card',`${clc(c.term)} :: ${clc(c.def)}`,clc(c.term),'',c.sent);
+if(c.kind==='formula'){push('question',`[short|medium] ${L.formulaQ} ${T} :: ${D}`,`${L.formulaQ} ${T}`,'short',c.sent);return}
+const others=terms.filter((t,j)=>j!==i);if(others.length>=3){const q=`${L.which} « ${D} » ${L.q}`;push('question',`[mcq|easy] ${q} :: ${shuf([T+'*',...shuf(others).slice(0,3).map(cl)]).join(' | ')}`,q,'mcq',c.sent)}
+if(C.length>1){const o=C[(i+1)%C.length],ok=i%2===0||cl(o.def)===D,st=ok?`${T} : ${D}`:`${T} : ${cl(o.def)}`,q=`${L.tf} ${st}`;push('question',`[tf|easy] ${q} :: ${L.T}${ok?'*':''} | ${L.F}${ok?'':'*'}${ok?'':` :: ${L.correct} ${T} : ${D}`}`,q,'tf',c.sent)}
+const re=new RegExp(T.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');if(re.test(c.sent)){const b=cl(c.sent).replace(re,'____');if(b.split(' ').length>=6&&b.length<=320)push('question',`[fill|medium] ${b} :: ${T}`,b,'fill',c.sent)}
+push('question',`[short|hard] ${L.define} ${T} :: ${D}`,`${L.define} ${T}`,'short',c.sent)});
+return {items:items.slice(0,200),dup,found:C.length}}
+const haveSet=cid=>{const h=new Set();GEN.filter(g=>g.chapter_id===cid).forEach(g=>h.add(g.kind+g.hash));
+DB.res.filter(r=>r.chapter_id===cid).forEach(r=>{if(r.type==='quiz')quizQs(r).forEach(q=>h.add('question'+h32(norm(q.q)+q.t)));if(r.type==='flashcards')cards(r).forEach(c=>h.add('card'+h32(norm(c[0]))))});return h};
+const itemOk=(kind,line)=>kind==='question'?!!parseQLine(line):(()=>{const i=line.indexOf('::');return i>0&&line.slice(0,i).trim()&&line.slice(i+2).trim()})();
+async function loadGen(){const {data,error}=await sb.from('generated_items').select('*').order('created_at');GEN=error?[]:data;GENERR=error?error.message:''}
+async function syncChapter(cid){const ch=DB.chap.find(c=>c.id===cid);if(!ch)return;
+for(const kind of ['question','card']){const type=kind==='question'?'quiz':'flashcards',list=GEN.filter(g=>g.chapter_id===cid&&g.status==='approved'&&g.kind===kind).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))),
+ex=DB.res.find(r=>r.chapter_id===cid&&r.type===type&&r.content&&r.content.auto===type);
+if(!list.length){if(ex&&ex.status!=='draft')await sb.from('resources').update({status:'draft',updated_at:new Date().toISOString()}).eq('id',ex.id);continue}
+const cnt={};list.forEach(g=>{cnt[g.lang||'fr']=(cnt[g.lang||'fr']||0)+1});const lang=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],
+row={module_id:ch.module_id,chapter_id:cid,type,title:type==='quiz'?'Chapter quiz':'Chapter flashcards',description:'Built from drafts reviewed and approved by the team.',language:lang,source_label:'ai_assisted',source_note:'Rule-based drafts, reviewed and approved by the team',status:'published',reviewed:true,content:{text:list.map(g=>g.line).join('\n'),auto:type}};
+const {error}=ex?await sb.from('resources').update({...row,updated_at:new Date().toISOString()}).eq('id',ex.id):await sb.from('resources').insert(row);if(error)throw new Error(error.message)}
+await loadDB()}
+function genList(){let l=GEN.filter(g=>(GF.st==='all'||g.status===GF.st)&&(!GF.ch||g.chapter_id===GF.ch));const n=l.length;l=l.slice(0,60);
+const cnt=k=>GEN.filter(g=>(!GF.ch||g.chapter_id===GF.ch)&&g.status===k).length;
+const rows=l.map(g=>{const ch=DB.chap.find(c=>c.id===g.chapter_id),src=DB.res.find(r=>r.id===g.source_resource_id),tags=`<span class="tag">${g.kind==='flag'?'Needs review':g.kind}</span> <span class="tag">${g.status}</span> <span class="tag" data-nt>${esc(ch?ch.title:'')}</span>${src?` <span class="tag" data-nt>${esc(src.title)}</span>`:''}`;
+if(g.kind==='flag')return `<div class="card" style="margin-bottom:8px">${tags}<div data-nt style="margin:8px 0">${esc(g.line)}</div>${g.status==='pending'?`<button class="ib" data-gen="reject" data-id="${g.id}">Dismiss</button>`:''}</div>`;
+const btn=g.status==='pending'?`<button class="btn" data-gen="approve" data-id="${g.id}">Approve</button><button class="ib" data-gen="reject" data-id="${g.id}">Reject</button>`:g.status==='approved'?`<button class="ib" data-gen="pending" data-id="${g.id}">Unapprove</button><button class="ib" data-gen="reject" data-id="${g.id}">Reject</button>`:`<button class="ib" data-gen="pending" data-id="${g.id}">Restore</button>`;
+return `<div class="card" style="margin-bottom:8px">${tags}<textarea class="f" rows="2" id="gl-${g.id}" data-nt>${esc(g.line)}</textarea>${g.excerpt?`<div data-nt style="font-size:12px;color:var(--mute)">Source: ${esc(g.excerpt)}</div>`:''}<div data-nt style="font-size:12px;color:var(--mute)">${esc(g.note||'')}</div><div class="row" style="margin-top:8px"><button class="ib" data-gen="save" data-id="${g.id}">Save edit</button>${btn}</div></div>`}).join('');
+return `<div class="row" style="margin:8px 0"><select class="f" id="fs" style="max-width:180px">${['pending','approved','rejected','all'].map(v=>`<option value="${v}" ${GF.st===v?'selected':''}>${v} (${v==='all'?GEN.filter(g=>!GF.ch||g.chapter_id===GF.ch).length:cnt(v)})</option>`).join('')}</select><select class="f" id="fc" style="max-width:280px"><option value="">All chapters</option>${DB.chap.map(c=>`<option value="${c.id}" ${GF.ch===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select>${GF.ch&&GF.st==='pending'?`<button class="btn" data-gen="bulk">Approve all pending in this chapter</button>`:''}</div>${n>60?`<p class="sub">Showing the first 60 of ${n}.</p>`:''}${rows||empty('Nothing here.')}`}
+async function genAct(b){const id=b.dataset.id,act=b.dataset.gen,say=m=>{const x=$('#glmsg');if(x)x.textContent=m},g=GEN.find(x=>x.id===id),redraw=()=>{const el=$('#glist');if(el)el.innerHTML=genList()};
+try{let ids=[],patch={status:null};
+if(act==='bulk'){ids=GEN.filter(x=>x.chapter_id===GF.ch&&x.status==='pending'&&x.kind!=='flag').map(x=>x.id);if(!ids.length)return say('Nothing to approve.');if(!confirm('Approve '+ids.length+' pending drafts in this chapter? Only do this after reading them.'))return;patch={status:'approved'}}
+else if(!g)return;else if(act==='save'){const line=($('#gl-'+id)||{}).value||'';if(!itemOk(g.kind,line.trim()))return say('This line is not valid. Questions: question :: option A | option B* :: explanation (see the examples above).');patch={line:line.trim()};ids=[id]}
+else{patch={status:act==='approve'?'approved':act==='reject'?'rejected':'pending'};ids=[id]}
+const {error}=await sb.from('generated_items').update({...patch,updated_at:new Date().toISOString()}).in('id',ids);if(error)return say(error.message);
+GEN.forEach(x=>{if(ids.includes(x.id))Object.assign(x,patch)});const chs=[...new Set(GEN.filter(x=>ids.includes(x.id)).map(x=>x.chapter_id))];for(const c of chs)await syncChapter(c);
+say(act==='save'?'Saved.':'Done. Student quizzes and flashcards are up to date.');redraw()}catch(e){say(e.message)}}
+
 async function admin(){
 const box=$('#adm');if(!box)return;
 if(!sb){box.innerHTML=empty('Cannot reach Supabase.');return}
-const {data:{session}}=await sb.auth.getSession();
+const {data:{session}}=await sb.auth.getSession();if(!box.isConnected)return;
 if(!session){box.innerHTML=`<h1>Team login</h1><div class="card" style="max-width:380px"><input class="f" id="em" type="email" placeholder="Email" autocomplete="username"><input class="f" id="pw" type="password" placeholder="Password" autocomplete="current-password"><button class="btn" id="li">Sign in</button><p id="msg" style="color:var(--mute);font-size:14px"></p></div>`;
 $('#li').onclick=async()=>{const {error}=await sb.auth.signInWithPassword({email:$('#em').value.trim(),password:$('#pw').value});if(error)$('#msg').textContent='Login failed: '+error.message;else{await loadDB();admin()}};return}
-const {data:a}=await sb.from('admins').select('user_id').eq('user_id',session.user.id);
+const {data:a}=await sb.from('admins').select('user_id').eq('user_id',session.user.id);if(!box.isConnected)return;
 const out='<button class="ib" id="lo" style="float:right">Sign out</button>';
 if(!a||!a.length){box.innerHTML=out+`<h1>Not an admin</h1><p class="sub">This account (${esc(session.user.email)}) has no admin rights.</p>`;$('#lo').onclick=async()=>{await sb.auth.signOut();admin()};return}
 const modLabel=id=>{const m=MODS.find(x=>DB.mods[x.id]===id);return m?'S'+m.sem+' \u00b7 '+m.name:'No module'},mk=id=>{const m=MODS.find(x=>DB.mods[x.id]===id);return m?m.id:''},C0=EC&&DB.chap.find(x=>x.id===EC),R0=ER&&DB.res.find(x=>x.id===ER),X0=EX&&(DB.exams||[]).find(x=>x.id===EX),KL={exam:'Exam',test:'Test',td_deadline:'TD deadline'};
+await loadGen();if(!box.isConnected)return;
 const rows=DB.res.map(r=>`<div class="card" style="margin-bottom:8px"><b data-nt>${esc(r.title)}</b> <span class="tag">${esc(r.type)}</span> <span class="tag">${esc(r.status)}</span> <span class="tag" data-nt>${esc(modLabel(r.module_id))}</span>${r.chapter_id?` <span class="tag" data-nt>${esc((DB.chap.find(c=>c.id===r.chapter_id)||{}).title||'')}</span>`:' <span class="tag">No chapter</span>'}${r.type==='quiz'?` <span class="tag">${quizQs(r).length} valid questions</span>`:r.type==='flashcards'?` <span class="tag">${cards(r).length} valid cards</span>`:''}<div class="row" style="margin-top:8px"><button class="ib" data-act="pub" data-id="${r.id}" data-st="${r.status==='published'?'draft':'published'}">${r.status==='published'?'Unpublish':'Publish'}</button><button class="ib" data-act="edit" data-id="${r.id}">Edit</button><button class="ib" data-act="del" data-id="${r.id}">Delete</button></div></div>`).join('')||empty('No resources yet.');
 const xrows=(DB.exams||[]).slice().sort((a,b)=>a.due_date.localeCompare(b.due_date)).map(x=>`<div class="card" style="margin-bottom:8px"><b data-nt>${esc(x.title)}</b> <span class="tag">${esc(KL[x.kind]||x.kind)}</span> <span class="tag">${esc(x.status)}</span> <span class="tag" data-nt>${esc(modLabel(x.module_id))}</span> <span class="tag" data-nt>${esc(x.due_date)}</span><div class="row" style="margin-top:8px"><button class="ib" data-act="xpub" data-id="${x.id}" data-st="${x.status==='published'?'draft':'published'}">${x.status==='published'?'Unpublish':'Publish'}</button><button class="ib" data-act="xedit" data-id="${x.id}">Edit</button><button class="ib" data-act="xdel" data-id="${x.id}">Delete</button></div></div>`).join('')||empty('No exam dates yet.');
 const crow=DB.chap.map(c=>`<div class="card" style="margin-bottom:8px"><b data-nt>${esc(c.title)}</b> <span class="tag">${esc(c.status)}</span> <button class="ib" data-act="editc" data-id="${c.id}">Edit</button> <button class="ib" data-act="delc" data-id="${c.id}">Delete</button></div>`).join('')||empty('No chapters yet.');
@@ -202,6 +296,13 @@ box.innerHTML=out+`<h1>Admin</h1><p class="sub">Signed in as ${esc(session.user.
 <h2>${C0?'Edit chapter':'Add a chapter'}</h2><div class="card"><select class="f" id="cm">${modOpts()}</select><input class="f" id="ct" placeholder="Chapter title"><input class="f" id="cp" type="number" placeholder="Position (1, 2, 3)"><input class="f" id="cs" placeholder="Short description (optional)"><select class="f" id="cst"><option value="published">Published</option><option value="draft">Draft</option></select><button class="btn" id="cadd">${C0?'Save chapter':'Add chapter'}</button>${C0?' <button class="ib" data-act="cancelc">Cancel</button>':''} <span id="cmsg"></span></div>
 <h2>${R0?'Edit resource':'Add a resource'}</h2><div class="card"><select class="f" id="rm">${modOpts()}</select><select class="f" id="rc"></select><label style="font-size:14px"><input type="checkbox" id="rnc"> Not linked to a chapter (module-level material)</label><select class="f" id="rt">${opt(TYPES)}</select><input class="f" id="rti" placeholder="Title"><input class="f" id="rd" placeholder="Description"><select class="f" id="rl"><option value="fr">Fran\u00e7ais</option><option value="en">English</option><option value="ar">\u0627\u0644\u0639\u0631\u0628\u064a\u0629</option></select><select class="f" id="rs">${opt(Object.keys(LAB),k=>LAB[k])}</select><input class="f" id="rn" placeholder="Credit / source note (e.g. YouTube channel)"><input class="f" id="ru" placeholder="YouTube or external link (optional)"><label style="font-size:14px">PDF or file (optional)</label><input class="f" id="rf" type="file"><textarea class="f" id="rx" rows="5" placeholder="Text for summaries or lessons (optional). For flashcards: one card per line, question :: answer. For quizzes: one question per line, question :: option A | option B* :: explanation (* marks the correct option)"></textarea><select class="f" id="rst"><option value="draft">Draft</option><option value="published">Published</option></select><label style="font-size:14px"><input type="checkbox" id="rr"> Reviewed by a human (required to publish AI-assisted content)</label><br><button class="btn" id="radd" style="margin-top:8px">${R0?'Save resource':'Add resource'}</button>${R0?' <button class="ib" data-act="cancelr" style="margin-top:8px">Cancel</button>':''} <span id="rmsg"></span></div>
 <h2>${X0?'Edit exam date':'Add an exam date'}</h2><div class="card"><select class="f" id="xm"><option value="">No specific module</option>${modOpts()}</select><input class="f" id="xt" placeholder="Title (e.g. Algebra midterm)"><select class="f" id="xk"><option value="exam">Exam</option><option value="test">Test</option><option value="td_deadline">TD deadline</option></select><input class="f" id="xd" type="date"><select class="f" id="xs"><option value="published">Published</option><option value="draft">Draft</option></select><button class="btn" id="xadd">${X0?'Save exam date':'Add exam date'}</button>${X0?' <button class="ib" data-act="cancelx">Cancel</button>':''} <span id="xmsg"></span></div>
+<h2>Quiz and flashcard drafts</h2><div class="card"><p class="sub" style="margin-top:0">Pick a course resource (typed text or a text-based PDF). The system proposes flashcards and questions from definitions, formulas and key terms it finds. <b>Nothing reaches students until you approve it.</b> Scanned files, and exercises or calculations, need a human.</p>
+${GENERR?`<p style="color:#d64545">Drafts are not set up yet: ${esc(GENERR)}. Run study-engine.sql first.</p>`:''}
+<select class="f" id="gs">${DB.res.filter(r=>['lesson','summary','formula_sheet','pdf'].includes(r.type)).map(r=>`<option value="${r.id}">${esc(modLabel(r.module_id))} \u00b7 ${esc(r.title)}</option>`).join('')||'<option value="">No course resources yet</option>'}</select>
+<select class="f" id="gc"></select><label style="font-size:14px"><input type="checkbox" id="gf"> Regenerate (replaces this source's pending and rejected drafts)</label><br><button class="btn" id="gen" style="margin-top:8px">Generate drafts</button> <span id="gmsg"></span></div>
+<div class="card" style="margin-top:8px"><b>Import drafts</b><p class="sub" style="margin:4px 0">Written by hand or with another AI tool? Paste them here, one per line, and they join the same review queue. Questions: <code>[mcq|easy] question :: A | B* | C :: explanation</code> (types mcq, tf, fill, short; levels easy, medium, hard). Flashcards: <code>front :: back</code>.</p>
+<select class="f" id="ic"></select><select class="f" id="ik"><option value="question">Questions</option><option value="card">Flashcards</option></select><select class="f" id="il"><option value="fr">Fran\u00e7ais</option><option value="en">English</option><option value="ar">\u0627\u0644\u0639\u0631\u0628\u064a\u0629</option></select><textarea class="f" id="it" rows="5"></textarea><button class="btn" id="imp">Import as drafts</button> <span id="imsg"></span></div>
+<h3>Review</h3><p id="glmsg" class="sub"></p><div id="glist">${genList()}</div>
 <h2>Chapters</h2>${crow}<h2>Exam dates</h2>${xrows}<h2>All resources</h2>${rows}`;
 $('#lo').onclick=async()=>{await sb.auth.signOut();admin()};
 const fillCh=()=>{const id=DB.mods[$('#rm').value];$('#rc').innerHTML='<option value="">Choose a chapter\u2026</option>'+DB.chap.filter(c=>c.module_id===id).map(c=>`<option value="${c.id}">${esc(c.title)}</option>`).join('')};
@@ -218,7 +319,29 @@ const row={module_id:mid,chapter_id:ch||null,type:typ,title:t,description:$('#rd
 const {error}=R0?await sb.from('resources').update({...row,updated_at:new Date().toISOString()}).eq('id',ER):await sb.from('resources').insert(row);if(error){m.textContent=error.message;return}ER=null;await loadDB();admin()};
 $('#xadd').onclick=async()=>{const m=$('#xmsg'),t=$('#xt').value.trim(),d=$('#xd').value;if(!t){m.textContent='Title required';return}if(!d){m.textContent='Choose a date';return}
 const row={module_id:DB.mods[$('#xm').value]||null,title:t,kind:$('#xk').value,due_date:d,status:$('#xs').value};const {error}=X0?await sb.from('exam_dates').update(row).eq('id',EX):await sb.from('exam_dates').insert(row);if(error){m.textContent=error.message;return}EX=null;await loadDB();admin()};
-box.onclick=async e=>{const b=e.target.closest('[data-act]');if(!b)return;const id=b.dataset.id,act=b.dataset.act;let r;
+
+const gch=()=>{const r=DB.res.find(x=>x.id===$('#gs').value);const opts=DB.chap.filter(c=>!r||c.module_id===r.module_id).map(c=>`<option value="${c.id}" ${r&&r.chapter_id===c.id?'selected':''}>${esc(c.title)}</option>`);$('#gc').innerHTML='<option value="">Choose the chapter\u2026</option>'+opts.join('')};
+$('#gs').onchange=gch;gch();$('#ic').innerHTML='<option value="">Choose the chapter\u2026</option>'+DB.chap.map(c=>`<option value="${c.id}">${esc(modLabel(c.module_id))} \u00b7 ${esc(c.title)}</option>`).join('');
+const gl=()=>{$('#glist').innerHTML=genList();$('#fs').onchange=e=>{GF.st=e.target.value;gl()};$('#fc').onchange=e=>{GF.ch=e.target.value;gl()}};gl();
+$('#gen').onclick=async()=>{const m=$('#gmsg'),r=DB.res.find(x=>x.id===$('#gs').value),cid=$('#gc').value;if(!r)return m.textContent='Choose a source resource.';if(!cid)return m.textContent='Choose the chapter these drafts belong to.';
+const stamp=String(r.updated_at||r.created_at||''),force=$('#gf').checked;if(!force&&GEN.some(g=>g.source_resource_id===r.id&&g.source_stamp===stamp))return m.textContent='Already processed and unchanged. Tick "Regenerate" to run it again.';
+$('#gen').disabled=true;m.textContent='Reading\u2026';
+try{if(force){const {error}=await sb.from('generated_items').delete().eq('source_resource_id',r.id).neq('status','approved');if(error)throw new Error(error.message);await loadGen()}
+const txt=await srcText(r),rows=[];let msg;
+const flag=reason=>rows.push({kind:'flag',line:reason,hash:h32('flag'+r.id),note:null,excerpt:null});
+if(!txt||txt.replace(/\s+/g,'').length<200){flag('Needs a human: "'+r.title+'" has no readable text (scanned image or too short). Type or paste the text, or add questions by hand.');msg='No readable text found. Flagged for human review.'}
+else{const d=buildDrafts(txt,r.language||'fr',haveSet(cid));d.items.forEach(x=>rows.push(x));
+if(!d.items.length){flag('Needs a human: no definitions or formulas were recognised in "'+r.title+'". Exercises and calculations must be written by hand.');msg='Nothing recognised ('+d.found+' terms found, '+d.dup+' duplicates). Flagged for human review.'}
+else msg=d.items.length+' new drafts from '+d.found+' terms; '+d.dup+' duplicates skipped. Review them below.'}
+const {error}=await sb.from('generated_items').upsert(rows.map(x=>({...x,chapter_id:cid,source_resource_id:r.id,lang:r.language||'fr',source_stamp:stamp,status:'pending'})),{onConflict:'chapter_id,kind,hash',ignoreDuplicates:true});if(error)throw new Error(error.message);
+await loadGen();GF.st='pending';GF.ch=cid;gl();m.textContent=msg}catch(e){m.textContent=e.message}$('#gen').disabled=false};
+$('#imp').onclick=async()=>{const m=$('#imsg'),cid=$('#ic').value,kind=$('#ik').value,lang=$('#il').value;if(!cid)return m.textContent='Choose a chapter.';
+const lines=$('#it').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),bad=lines.filter(x=>!itemOk(kind,x)).length,have=haveSet(cid),rows=[];let dup=0;
+lines.filter(x=>itemOk(kind,x)).forEach(x=>{const hash=kind==='question'?(q=>h32(norm(q.q)+q.t))(parseQLine(x)):h32(norm(x.split('::')[0]));if(have.has(kind+hash)){dup++;return}have.add(kind+hash);rows.push({chapter_id:cid,source_resource_id:null,kind,line:x,lang,status:'pending',note:'Imported by the team: check before approving.',hash})});
+if(!rows.length)return m.textContent='Nothing to import ('+bad+' invalid lines, '+dup+' duplicates).';
+const {error}=await sb.from('generated_items').upsert(rows,{onConflict:'chapter_id,kind,hash',ignoreDuplicates:true});if(error)return m.textContent=error.message;
+await loadGen();GF.st='pending';GF.ch=cid;gl();$('#it').value='';m.textContent=rows.length+' imported; '+bad+' invalid lines and '+dup+' duplicates skipped.'};
+box.onclick=async e=>{const gb=e.target.closest('[data-gen]');if(gb)return genAct(gb);const b=e.target.closest('[data-act]');if(!b)return;const id=b.dataset.id,act=b.dataset.act;let r;
 const edit=async(set,sel)=>{set();await admin();const el=$(sel);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'})};
 if(act==='edit')return edit(()=>{ER=id},'#radd');if(act==='editc')return edit(()=>{EC=id},'#cadd');if(act==='xedit')return edit(()=>{EX=id},'#xadd');
 if(act==='cancelr'){ER=null;return admin()}if(act==='cancelc'){EC=null;return admin()}if(act==='cancelx'){EX=null;return admin()}
@@ -315,6 +438,7 @@ st.days=[...days,...newDays];st.bm=[...bm,...newBm];st.owner=uid;syncNote='';sav
 await Promise.all([...newDays.map(saveDay),...newBm.map(k=>saveBookmark(k,true))]);
 if(!p.data)await saveProfile();
 const tk=await sb.from('study_tasks').select('*').eq('user_id',uid).order('due_date');if(!user||user.id!==uid)return;TERR=!!tk.error;TASKS=tk.error?[]:tk.data;
+const cr=await sb.from('card_reviews').select('resource_id,card_key,status').eq('user_id',uid);if(!user||user.id!==uid)return;CR={};if(!cr.error)cr.data.forEach(x=>{(CR[x.resource_id]||(CR[x.resource_id]={}))[x.card_key]=x.status});
 const qa=await sb.from('quiz_attempts').select('resource_id,score,total,created_at').eq('user_id',uid).order('created_at',{ascending:false});if(!user||user.id!==uid)return;ATT=qa.error?[]:qa.data;
 redraw()}
 function account(){
@@ -335,7 +459,7 @@ on('#out',async()=>{const {error}=await sb.auth.signOut();if(error)say(error.mes
 if(sb)sb.auth.onAuthStateChange((event,session)=>{setTimeout(()=>{
 const next=session?session.user:null;
 if(next&&(!user||user.id!==next.id)){user=next;if(recovering)location.hash='account';route();pull()}
-else if(!next&&(user||st.owner)){user=null;ATT=[];TASKS=[];TERR=false;PE=null;PM='';syncNote='';if(st.owner)clearLocal();redraw()}
+else if(!next&&(user||st.owner)){user=null;ATT=[];CR={};TASKS=[];TERR=false;PE=null;PM='';syncNote='';if(st.owner)clearLocal();redraw()}
 },0)});
 Object.assign(D.fr,{"Account": "Compte", "My account": "Mon compte", "Student account": "Compte étudiant", "Sign in to keep your progress on every device.": "Connectez-vous pour retrouver votre progression sur tous vos appareils.", "Continue with Google": "Continuer avec Google", "Create account": "Créer un compte", "Forgot password?": "Mot de passe oublié ?", "Sign in": "Se connecter", "Sign out": "Se déconnecter", "Signed in as": "Connecté :", "Choose a new password": "Choisissez un nouveau mot de passe", "Save password": "Enregistrer le mot de passe", "Check your email to continue.": "Consultez vos e-mails pour continuer.", "Type your email first.": "Saisissez d’abord votre e-mail.", "Use at least 8 characters.": "Utilisez au moins 8 caractères.", "Saved to your account.": "Enregistré dans votre compte.", "Private, saved to your account.": "Privé, enregistré dans votre compte."});
 Object.assign(D.ar,{"Account": "الحساب", "My account": "حسابي", "Student account": "حساب الطالب", "Sign in to keep your progress on every device.": "سجّل الدخول للاحتفاظ بتقدمك على كل أجهزتك.", "Continue with Google": "المتابعة باستخدام Google", "Create account": "إنشاء حساب", "Forgot password?": "نسيت كلمة المرور؟", "Sign in": "تسجيل الدخول", "Sign out": "تسجيل الخروج", "Signed in as": "مسجّل الدخول باسم", "Choose a new password": "اختر كلمة مرور جديدة", "Save password": "حفظ كلمة المرور", "Check your email to continue.": "تحقق من بريدك الإلكتروني للمتابعة.", "Type your email first.": "اكتب بريدك الإلكتروني أولاً.", "Use at least 8 characters.": "استخدم 8 أحرف على الأقل.", "Saved to your account.": "محفوظ في حسابك.", "Private, saved to your account.": "خاص، محفوظ في حسابك."});
@@ -344,30 +468,26 @@ Object.assign(D.fr,{"Submit answers": "Envoyer mes réponses", "Answer every que
 Object.assign(D.fr,{"Add a task": "Ajouter une tâche", "Edit task": "Modifier la tâche", "Task title": "Titre de la tâche", "Module": "Module", "Chapter": "Chapitre", "No module": "Aucun module", "No chapter": "Aucun chapitre", "Date": "Date", "Time (optional)": "Heure (facultatif)", "Add task": "Ajouter la tâche", "Save changes": "Enregistrer", "Cancel": "Annuler", "Edit": "Modifier", "Delete": "Supprimer", "Overdue": "En retard", "Upcoming": "À venir", "Completed": "Terminées", "Plan your study sessions and deadlines.": "Planifiez vos séances de révision et vos échéances.", "Sign in to plan your study sessions.": "Connectez-vous pour planifier vos séances de révision.", "No tasks yet. Add your first study task above.": "Aucune tâche pour le moment. Ajoutez votre première tâche ci-dessus.", "Nothing upcoming.": "Rien à venir.", "Could not load your tasks.": "Impossible de charger vos tâches.", "Could not save your task.": "Impossible d’enregistrer votre tâche.", "Task title is required.": "Le titre de la tâche est obligatoire.", "Choose a date.": "Choisissez une date.", "Your next study tasks": "Vos prochaines tâches", "Nothing scheduled yet.": "Rien de prévu pour le moment.", " Sign in to plan your study with the Study Planner.": " Connectez-vous pour planifier vos révisions."});Object.assign(D.ar,{"Add a task": "إضافة مهمة", "Edit task": "تعديل المهمة", "Task title": "عنوان المهمة", "Module": "الوحدة", "Chapter": "الفصل", "No module": "بدون وحدة", "No chapter": "بدون فصل", "Date": "التاريخ", "Time (optional)": "الوقت (اختياري)", "Add task": "أضف المهمة", "Save changes": "حفظ", "Cancel": "إلغاء", "Edit": "تعديل", "Delete": "حذف", "Overdue": "متأخرة", "Upcoming": "القادمة", "Completed": "المنجزة", "Plan your study sessions and deadlines.": "خطّط لحصص المراجعة ومواعيدك.", "Sign in to plan your study sessions.": "سجّل الدخول لتخطيط حصص المراجعة.", "No tasks yet. Add your first study task above.": "لا توجد مهام بعد. أضف أول مهمة أعلاه.", "Nothing upcoming.": "لا شيء قادم.", "Could not load your tasks.": "تعذّر تحميل مهامك.", "Could not save your task.": "تعذّر حفظ مهمتك.", "Task title is required.": "عنوان المهمة مطلوب.", "Choose a date.": "اختر تاريخاً.", "Your next study tasks": "مهامك القادمة", "Nothing scheduled yet.": "لا شيء مجدول بعد.", " Sign in to plan your study with the Study Planner.": " سجّل الدخول لتخطيط دراستك."});
 Object.assign(D.fr,{"Add to my planner": "Ajouter à mon planning", "Chapter not found.": "Chapitre introuvable.", "No resources in this chapter yet. The team will add material soon.": "Aucune ressource dans ce chapitre pour le moment."});Object.assign(D.ar,{"Add to my planner": "أضف إلى مخططي", "Chapter not found.": "الفصل غير موجود.", "No resources in this chapter yet. The team will add material soon.": "لا توجد مصادر في هذا الفصل بعد."});
 const RX={};
-document.addEventListener('click',e=>{const b=e.target.closest('[data-fca]');if(!b)return;const r=DB.res.find(x=>x.id===b.dataset.id),el=r&&document.getElementById('fc-'+r.id);if(!el)return;const cs=cards(r),s=FC[r.id]||(FC[r.id]={i:0,f:false}),a=b.dataset.fca;
-if(a==='flip')s.f=!s.f;else if(cs.length){s.i=(s.i+(a==='next'?1:-1)+cs.length)%cs.length;s.f=false}el.innerHTML=fcInner(r);tr(el);const nb=el.querySelector('[data-fca="'+a+'"]');if(nb)nb.focus()});
+document.addEventListener('click',async e=>{const b=e.target.closest('[data-fca]');if(!b)return;const r=DB.res.find(x=>x.id===b.dataset.id),el=r&&document.getElementById('fc-'+r.id);if(!el)return;
+const cs=cards(r),s=FC[r.id]||(FC[r.id]={p:0,f:false,only:false}),a=b.dataset.fca,rv=CR[r.id]||(CR[r.id]={}),idx=()=>cs.map((c,i)=>i).filter(i=>!s.only||rv[ckey(cs[i][0])]==='hard'),draw=()=>{el.innerHTML=fcInner(r);tr(el)};
+if(a==='flip')s.f=!s.f;
+else if(a==='only'){s.only=!s.only;s.p=0;s.f=false}
+else if(a==='prev'||a==='next'){const n=idx().length;if(n)s.p=(s.p+(a==='next'?1:-1)+n)%n;s.f=false}
+else if((a==='known'||a==='hard')&&user){const i=idx()[s.p];if(i===undefined)return;const key=ckey(cs[i][0]),old=rv[key];rv[key]=a;s.f=false;const n=idx().length;s.p=n?(s.only&&a==='known'?Math.min(s.p,n-1):(s.p+1)%n):0;draw();
+const {error}=await sb.from('card_reviews').upsert({user_id:user.id,resource_id:r.id,card_key:key,status:a,updated_at:new Date().toISOString()},{onConflict:'user_id,resource_id,card_key'});if(error){if(old)rv[key]=old;else delete rv[key];if(el.isConnected)draw()}return}
+draw();const nb=el.querySelector('[data-fca="'+a+'"]');if(nb)nb.focus()});
 document.addEventListener('click',async e=>{const b=e.target.closest('[data-qza]');if(!b)return;const r=DB.res.find(x=>x.id===b.dataset.id),el=r&&document.getElementById('qz-'+r.id);if(!el)return;
-const qs=quizQs(r),s=QZ[r.id]||(QZ[r.id]={sel:[],done:false,msg:''}),a=b.dataset.qza,draw=()=>{el.innerHTML=qzInner(r);tr(el)};
+const qs=quizQs(r),s=QZ[r.id]||qzStart(r),a=b.dataset.qza,draw=()=>{el.innerHTML=qzInner(r);tr(el)};
 if(a==='pick'&&!s.done){s.sel[+b.dataset.q]=+b.dataset.o;s.msg='';draw();const nb=el.querySelector('[data-q="'+b.dataset.q+'"][data-o="'+b.dataset.o+'"]');if(nb)nb.focus()}
-else if(a==='retake'){QZ[r.id]={sel:[],done:false,msg:''};draw();el.scrollIntoView({block:'start'})}
-else if(a==='submit'&&!s.done){if(qs.some((q,i)=>s.sel[i]===undefined)){s.msg='Answer every question first.';draw();return}
-s.score=qs.filter((q,i)=>s.sel[i]===q.a).length;s.done=true;s.msg=user?'':'Sign in to save your quiz results.';draw();el.scrollIntoView({block:'start'});
-if(user){const row={user_id:user.id,resource_id:r.id,score:s.score,total:qs.length},{error}=await sb.from('quiz_attempts').insert(row);
+else if(a==='diff'&&!s.done){qzStart(r,b.dataset.d);draw()}
+else if(a==='retake'){qzStart(r,s.diff);draw();el.scrollIntoView({block:'start'})}
+else if(a==='submit'&&!s.done){const gr=s.order.filter(i=>qs[i]&&qs[i].t!=='short');
+if(gr.some(i=>qs[i].t==='fill'?!String(s.txt[i]||'').trim():s.sel[i]===undefined)){s.msg='Answer every question first.';draw();return}
+s.total=gr.length;s.score=gr.filter(i=>qs[i].t==='fill'?fillOk(qs[i],s.txt[i]):s.sel[i]===qs[i].a).length;s.done=true;s.msg=user&&s.total?'':(s.total?'Sign in to save your quiz results.':'');draw();el.scrollIntoView({block:'start'});
+if(user&&s.total>0){const row={user_id:user.id,resource_id:r.id,score:s.score,total:s.total},{error}=await sb.from('quiz_attempts').insert(row);
 if(error){s.msg='Could not save your result.'}else{s.msg='Result saved to your account.';ATT.unshift({resource_id:r.id,score:row.score,total:row.total,created_at:new Date().toISOString()})}
 if(el.isConnected&&s.done){el.innerHTML=qzInner(r);tr(el)}}}});
-document.addEventListener('change',e=>{if(e.target.id==='pm'&&$('#pc'))$('#pc').innerHTML=chOpts(e.target.value,'')});
-document.addEventListener('click',async e=>{const b=e.target.closest('[data-pl]');if(!b||!user)return;const a=b.dataset.pl,id=b.dataset.id,
-list=()=>{const el=$('#pll');if(el){el.innerHTML=plList();tr(el)}},form=()=>{const el=$('#plf');if(el){el.innerHTML=plForm();tr(el)}},
-say=m=>{PM=m;const x=$('#plm');if(x){x.textContent=m;tr(x)}};
-if(a==='toggle'){const t=TASKS.find(x=>x.id===id);if(!t)return;t.done=!t.done;list();const {error}=await sb.from('study_tasks').update({done:t.done}).eq('id',id).eq('user_id',user.id);if(error){t.done=!t.done;list();say('Could not save your task.')}}
-else if(a==='edit'){PE=id;PM='';form();const f=$('#pt');if(f){f.focus();f.scrollIntoView({block:'center'})}}
-else if(a==='cancel'){PE=null;PRE=null;PM='';form()}
-else if(a==='del'){if(!confirm('Delete this task?'))return;const {error}=await sb.from('study_tasks').delete().eq('id',id).eq('user_id',user.id);if(error)return say('Could not save your task.');TASKS=TASKS.filter(x=>x.id!==id);if(PE===id){PE=null;form()}list()}
-else if(a==='save'){const title=$('#pt').value.trim(),due_date=$('#pd').value;if(!title)return say('Task title is required.');if(!due_date)return say('Choose a date.');
-const row={title,module_key:$('#pm').value||null,chapter_id:$('#pc').value||null,due_date,due_time:$('#ptm').value||null};b.disabled=true;
-if(PE){const {error}=await sb.from('study_tasks').update(row).eq('id',PE).eq('user_id',user.id);b.disabled=false;if(error)return say('Could not save your task.');Object.assign(TASKS.find(x=>x.id===PE),row)}
-else{const {data,error}=await sb.from('study_tasks').insert({...row,user_id:user.id}).select().single();b.disabled=false;if(error||!data)return say('Could not save your task.');TASKS.push(data)}
-PE=null;PRE=null;PM='';form();list()}});
+document.addEventListener('input',e=>{const b=e.target.closest('[data-qzi]');if(!b)return;const s=QZ[b.dataset.qzi];if(s&&!s.done)s.txt[+b.dataset.q]=b.value});
 function tr(root){const d=D[st.lang];if(!d)return;if(!RX[st.lang])RX[st.lang]=new RegExp(Object.keys(d).sort((a,b)=>b.length-a.length).map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|'),'g');const w=document.createTreeWalker(root,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement&&n.parentElement.closest('[data-nt]')?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});let n;while(n=w.nextNode())n.nodeValue=n.nodeValue.replace(RX[st.lang],k=>d[k])}
 window.addEventListener('hashchange',route);applyTheme();tr($('#acc'));route();loadDB().then(route);
 </script>
