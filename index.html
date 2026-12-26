@@ -86,7 +86,7 @@ function longest(){const a=[...new Set(st.days)].sort();let b=0,c=0,p='';a.forEa
 function applyTheme(){if(st.theme)document.documentElement.dataset.theme=st.theme;else delete document.documentElement.dataset.theme;document.documentElement.dir=st.lang==='ar'?'rtl':'ltr';document.documentElement.lang=st.lang;const P={fr:'Rechercher modules, chapitres, ressources…',ar:'ابحث عن الوحدات والفصول والموارد…'};$('#q').placeholder=P[st.lang]||'Search modules, chapters, resources…'}
 const modCard=m=>`<a class="card" href="#${m.id}"><button class="bm" data-bm="${m.id}" aria-label="Bookmark">${st.bm.includes(m.id)?'★':'☆'}</button><span class="tag">Semester ${m.sem}</span><h3 style="margin:10px 0 2px">${m.name}</h3><div data-nt style="color:var(--mute);font-size:13px">${modInfo(m)}</div><div class="bar2"><b style="width:0"></b></div></a>`;
 const NU={en:['chapter','chapters','resource','resources','Loading…','Content unavailable'],fr:['chapitre','chapitres','ressource','ressources','Chargement…','Contenu indisponible']};
-function modInfo(m){const w=NU[st.lang];if(DB.ok===null)return (w||NU.en)[4];if(DB.ok===false)return (w||NU.en)[5];const id=DB.mods[m.id],c=DB.chap.filter(x=>x.module_id===id).length,r=DB.res.filter(x=>x.module_id===id).length;
+function modInfo(m){const w=NU[st.lang];if(DB.ok===null)return (w||NU.en)[4];if(DB.ok===false)return (w||NU.en)[5];const id=DB.mods[m.id],c=DB.chap.filter(x=>x.module_id===id).length,r=DB.res.filter(x=>x.module_id===id).filter(autoLangOk).length;
 if(st.lang==='ar')return 'الفصول: '+c+' · المصادر: '+r;
 const pl=n=>st.lang==='fr'?n>1:n!==1;return c+' '+w[pl(c)?1:0]+' · '+r+' '+w[pl(r)?3:2]}
 const semSeg=()=>`<div class="seg">${[1,2].map(s=>`<button data-sem="${s}" class="${st.sem===s?'on':''}">Semester ${s}</button>`).join('')}</div>`;
@@ -173,12 +173,12 @@ const sc=s.done&&s.total>0?`<div class="n" style="font-size:26px;font-weight:800
 const note=s.done&&ord.some(i=>qs[i].t==='short')?`<div data-nt style="font-size:13px;margin-top:6px">${esc(L3('Short answers are for self-check: compare with the model answers.','Les réponses courtes sont à vérifier vous-même avec les réponses types.','الإجابات القصيرة للمراجعة الذاتية: قارنها بالإجابات النموذجية.'))}</div>`:'';
 const foot=s.done?`${sc}${note}<div data-nt style="color:var(--mute);font-size:13px;margin:4px 0 10px">${esc(s.msg)}</div><button class="btn" data-qza="retake" data-id="${r.id}">Retake quiz</button>`:`<div style="margin-top:18px"><button class="btn" data-qza="submit" data-id="${r.id}">Submit answers</button> <span data-nt style="color:#d64545;font-size:13px">${esc(s.msg)}</span></div>`;
 return head+stat+chips+body+foot}
-const qzDeck=r=>`<div class="card" id="qz-${r.id}">${qzInner(r)}</div>`;
+const qzDeck=r=>`<div class="card" id="qz-${r.id}" dir="${r.language==='ar'?'rtl':'ltr'}">${qzInner(r)}</div>`;
 function quizResults(){if(!user)return empty('Sign in to save your quiz results.');if(!ATT.length)return empty('No quiz attempts yet.');
 const ids=[...new Set(ATT.map(a=>a.resource_id))],rows=ids.map(id=>{const r=DB.res.find(x=>x.id===id);if(!r)return '';const at=attOf(id),b=at.reduce((m,a)=>a.score/a.total>m.score/m.total?a:m);return `<div class="card"><h3 data-nt style="margin:0 0 4px">${esc(r.title)}</h3><div style="font-size:14px"><span>Best</span>: ${b.score} / ${b.total} · <span>Attempts</span>: ${at.length}</div></div>`}).join('');
 return rows?`<div class="grid">${rows}</div>`:empty('No quiz attempts yet.')}
 function quizzesPage(){let body;if(DB.ok===null)body=empty('Loading…');else if(DB.ok===false)body=empty('Could not load content. Check your connection and refresh the page.');
-else{const qz=DB.res.filter(r=>r.type==='quiz');body=qz.length?MODS.filter(m=>qz.some(r=>r.module_id===DB.mods[m.id])).map(m=>`<h2>${m.name}</h2><div class="grid" style="grid-template-columns:1fr">${qz.filter(r=>r.module_id===DB.mods[m.id]).map(qzDeck).join('')}</div>`).join(''):empty('No quizzes yet. They will appear here once the team adds them.')}
+else{const qz=DB.res.filter(r=>r.type==='quiz').filter(autoLangOk);body=qz.length?MODS.filter(m=>qz.some(r=>r.module_id===DB.mods[m.id])).map(m=>`<h2>${m.name}</h2><div class="grid" style="grid-template-columns:1fr">${qz.filter(r=>r.module_id===DB.mods[m.id]).map(qzDeck).join('')}</div>`).join(''):empty('No quizzes yet. They will appear here once the team adds them.')}
 return `<h1>Quizzes</h1><p class="sub">Interactive quizzes with instant feedback.</p>${body}`}
 function cards(r){const c=r.content||{};if(Array.isArray(c.cards))return c.cards.map(x=>[String(x.front||x.q||'').trim(),String(x.back||x.a||'').trim()]).filter(x=>x[0]&&x[1]);
 return String(c.text||'').split(/\r?\n/).map(l=>{const i=l.indexOf('::');return i<0?null:[l.slice(0,i).trim(),l.slice(i+2).trim()]}).filter(x=>x&&x[0]&&x[1])}
@@ -194,28 +194,28 @@ if(s.p>=idx.length)s.p=0;const i=idx[s.p],[q,a]=cs[i],st=rv[ckey(q)];
 const rate=s.f?(user?`<div class="row" style="margin-top:10px;justify-content:center"><button class="ib" data-nt data-fca="hard" data-id="${r.id}">${L3('Hard','Difficile','صعبة')}</button><button class="btn" data-nt data-fca="known" data-id="${r.id}">${L3('Known','Connue','معروفة')}</button></div>`:`<div data-nt style="font-size:13px;color:var(--mute);margin-top:8px;text-align:center">${L3('Sign in to track known and hard cards.','Connectez-vous pour suivre vos cartes.','سجّل الدخول لتتبع بطاقاتك.')}</div>`):'';
 return head+stat+only+`<button class="fcf" data-fca="flip" data-id="${r.id}" aria-label="Flip card"><span class="tag">${s.f?'Answer':'Question'}</span>${st?` <span class="tag" data-nt>${st==='known'?L3('Known','Connue','معروفة'):L3('Hard','Difficile','صعبة')}</span>`:''}<div data-nt class="fct">${esc(s.f?a:q)}</div><div style="color:var(--mute);font-size:12px">${s.f?'':'Tap the card to see the answer.'}</div></button>
 <div class="row" style="margin-top:10px;justify-content:space-between"><button class="ib" data-fca="prev" data-id="${r.id}">Previous</button><span data-nt style="font-size:13px;color:var(--mute)">${s.p+1} / ${idx.length}</span><button class="ib" data-fca="next" data-id="${r.id}">Next</button></div>${rate}`}
-const fcDeck=r=>`<div class="card" id="fc-${r.id}">${fcInner(r)}</div>`;
+const fcDeck=r=>`<div class="card" id="fc-${r.id}" dir="${r.language==='ar'?'rtl':'ltr'}">${fcInner(r)}</div>`;
 function tabBody(m,tab){
 if(DB.ok===null)return empty('Loading\u2026');
 if(DB.ok===false)return empty('Could not load content. Check your connection and refresh the page.');
 const mid=DB.mods[m.id],chs=DB.chap.filter(c=>c.module_id===mid),rs=DB.res.filter(r=>r.module_id===mid);
-if(tab==='Chapters')return chs.length?`<div class="grid">${chs.map(c=>`<a class="card" href="#${m.id}/${c.id}" style="display:block;text-decoration:none;color:inherit"><h3 data-nt style="margin:0 0 4px">${esc(c.title)}</h3><div data-nt style="color:var(--mute);font-size:13px">${esc(c.summary||'')}</div>${c.status==='draft'?'<span class="tag">Draft</span>':''}<div style="font-size:13px;margin-top:8px">${DB.res.filter(r=>r.chapter_id===c.id).length} resources</div></a>`).join('')}</div>`:empty('No chapters yet. The team will add them soon.');
+if(tab==='Chapters')return chs.length?`<div class="grid">${chs.map(c=>`<a class="card" href="#${m.id}/${c.id}" style="display:block;text-decoration:none;color:inherit"><h3 data-nt style="margin:0 0 4px">${esc(c.title)}</h3><div data-nt style="color:var(--mute);font-size:13px">${esc(c.summary||'')}</div>${c.status==='draft'?'<span class="tag">Draft</span>':''}<div style="font-size:13px;margin-top:8px">${DB.res.filter(r=>r.chapter_id===c.id).filter(autoLangOk).length} resources</div></a>`).join('')}</div>`:empty('No chapters yet. The team will add them soon.');
 if(tab==='Overview')return empty(`${chs.length} chapters \u00b7 ${rs.length} resources`);
-const l=rs.filter(r=>(TM[tab]||[]).includes(r.type));
+const l=rs.filter(r=>(TM[tab]||[]).includes(r.type)).filter(autoLangOk);
 return l.length?`<div class="grid"${tab==='Quizzes'?' style="grid-template-columns:1fr"':''}>${l.map(tab==='Flashcards'?fcDeck:tab==='Quizzes'?qzDeck:resCard).join('')}</div>`:empty(`<b>${tab}</b> (${m.name}): will appear here once the team adds verified material. Nothing is invented in the meantime.`)}
 const CHS=['Quick summaries','Detailed lessons','Key definitions & formulas','PDFs','Video lessons','TD exercises','Corrections','Flashcards','Quizzes','Exam preparation'];
 function chapterPage(m,cid){const back=`<a class="back" href="#${m.id}">← ${m.name}</a>`;
 if(DB.ok===null)return back+empty('Loading\u2026');if(DB.ok===false)return back+empty('Could not load content. Check your connection and refresh the page.');
 const c=DB.chap.find(x=>x.id===cid&&x.module_id===DB.mods[m.id]);if(!c)return back+empty('Chapter not found.');
 const rs=DB.res.filter(r=>r.chapter_id===c.id),
-secs=CHS.map(t=>{const l=rs.filter(r=>TM[t].includes(r.type));return l.length?`<h2>${t}</h2><div class="grid"${t==='Quizzes'?' style="grid-template-columns:1fr"':''}>${l.map(t==='Flashcards'?fcDeck:t==='Quizzes'?qzDeck:resCard).join('')}</div>`:''}).join('');
+secs=CHS.map(t=>{const l=rs.filter(r=>TM[t].includes(r.type)).filter(autoLangOk);return l.length?`<h2>${t}</h2><div class="grid"${t==='Quizzes'?' style="grid-template-columns:1fr"':''}>${l.map(t==='Flashcards'?fcDeck:t==='Quizzes'?qzDeck:resCard).join('')}</div>`:''}).join('');
 return `${back}<h1 data-nt style="margin:8px 0 6px">${esc(c.title)}</h1><div class="row" style="margin-bottom:8px"><span class="tag">${m.name}</span>${c.status==='draft'?'<span class="tag">Draft</span>':''}</div><p class="sub" data-nt>${esc(c.summary||'')}</p><button class="btn" data-plc="${c.id}">Add to my planner</button>${secs||empty('No resources in this chapter yet. The team will add material soon.')}`}
 document.addEventListener('click',e=>{const b=e.target.closest('[data-plc]');if(!b)return;const c=DB.chap.find(x=>x.id===b.dataset.plc),m=c&&MODS.find(x=>DB.mods[x.id]===c.module_id);if(!m)return;window._plPre={title:'Study: '+c.title,module_key:m.id,chapter_id:c.id};location.hash='planner'});
 const modOpts=()=>MODS.map(m=>`<option value="${m.id}">S${m.sem} \u00b7 ${m.name}</option>`).join('');
 const opt=(a,f)=>a.map(x=>`<option value="${x}">${f?f(x):x}</option>`).join('');
 
 // ---- Study engine: rule-based drafts + team review (no paid services) ----
-let GEN=[],GENERR='',GF={st:'pending',ch:''};
+let GEN=[],GENERR='',GF={st:'pending',ch:'',cf:'all'};
 const LG={fr:{which:'Quel terme correspond à cette définition :',q:'?',tf:'Vrai ou faux :',T:'Vrai',F:'Faux',define:'Définissez :',formulaQ:'Donnez la formule ou la propriété :',correct:'Définition correcte :'},
 en:{which:'Which term matches this definition:',q:'?',tf:'True or false:',T:'True',F:'False',define:'Define:',formulaQ:'Give the formula or property:',correct:'Correct definition:'},
 ar:{which:'أي مصطلح يطابق هذا التعريف:',q:'؟',tf:'صح أم خطأ:',T:'صحيح',F:'خطأ',define:'عرّف:',formulaQ:'اذكر الصيغة أو الخاصية:',correct:'التعريف الصحيح:'}};
@@ -223,57 +223,167 @@ function loadPdfJs(){return new Promise((res,rej)=>{if(window.pdfjsLib)return re
 async function srcText(r){const t=r.content&&r.content.text?String(r.content.text):'';if(t.replace(/\s+/g,'').length>=200)return t;
 if(r.file_path&&/\.pdf$/i.test(r.file_path)){await loadPdfJs();const {data,error}=await sb.storage.from('resources').download(r.file_path);if(error)throw new Error(error.message);
 const pdf=await pdfjsLib.getDocument({data:await data.arrayBuffer()}).promise,out=[];
-for(let n=1;n<=Math.min(pdf.numPages,150);n++){const tc=await(await pdf.getPage(n)).getTextContent();let y=null,line='';const ls=[];tc.items.forEach(it=>{const yy=Math.round(it.transform[5]);if(y!==null&&Math.abs(yy-y)>2){ls.push(line);line=''}y=yy;line+=it.str+' '});ls.push(line);out.push(ls.join('\n'))}return out.join('\n')}
+for(let n=1;n<=Math.min(pdf.numPages,150);n++){const tc=await(await pdf.getPage(n)).getTextContent();let y=null,line='',ex=null;const ls=[];
+tc.items.forEach(it=>{if(!it.str&&!it.hasEOL)return;const yy=Math.round(it.transform[5]),fs=Math.abs(it.transform[0])||10;if(y!==null&&Math.abs(yy-y)>fs*0.5){ls.push(line);line='';ex=null}
+if(ex!==null&&it.transform[4]-ex>fs*0.18&&!/^\s/.test(it.str)&&!/\s$/.test(line))line+=' ';line+=it.str;ex=it.transform[4]+(it.width||0);y=yy});ls.push(line);out.push(ls.join('\n'))}return out.join('\n')}
 return t}
-function extractTerms(text){
-const BAD=/^(exemple|example|remarque|remark|note|exercice|exercise|question|solution|correction|figure|tableau|table|r[eé]ponse|answer|preuve|proof|d[eé]monstration|chapitre|chapter|page|sommaire|contents)\b/i;
-const raw=String(text).replace(/\r/g,'').split(/\n+/).map(l=>l.replace(/\s+/g,' ').trim()).filter(l=>l.length>=12),lines=[];
-raw.forEach(l=>{if(l.length<=300)lines.push(l);else l.split(/(?<=[.!?؟])\s+/).forEach(x=>{if(x.length>=12&&x.length<=300)lines.push(x.trim())})});
-const out=[],seen=new Set();
-const add=(term,def,sent,kind)=>{term=term.replace(/^[\d.)\s\-•*]+/,'').replace(/[«»"“”]/g,'').trim();term=term.replace(/^(?:un|une|le|la|les|l['’]|des|du|the|a|an)\s+/i,'');def=def.replace(/\s+/g,' ').trim().replace(/[;,]$/,'');
-if(!term||term.length<2||term.split(' ').length>7||/[?=]/.test(term)||BAD.test(term))return;
-if(def.length>260||/\?/.test(def))return;if(kind!=='formula'&&(def.split(' ').length<3||def.length<12))return;if(kind==='formula'&&def.length<4)return;
-const k=norm(term);if(!k||seen.has(k))return;seen.add(k);out.push({term,def,sent,kind})};
-const p3=l=>{const m=l.match(/^([A-ZÀ-ÖØ-Ý][^.,;:()=]{1,60}?)\s+(?:est|sont|désigne|designe|correspond à|représente|represente|is|are|refers to|means|represents)\s+(.{12,240}?)\.?$/);return m?[m[1],m[2]]:null},
-p2=l=>{const m=l.match(/^([^:=]{2,60}?)\s*:\s+(.{15,260})$/);return m?[m[1],m[2]]:null};
-for(const l of lines){if(BAD.test(l)&&!/^d[eé]finition/i.test(l))continue;let m;
-if(m=l.match(/^(formule|formula|propri[eé]t[eé]|property|th[eé]or[eè]me|theorem|r[eè]gle|rule|loi|law)\s*(?:n?°?\s*[\d.]+)?\s*(?:de |du |des |d['’]|of )?([^:=]{2,60}?)\s*:\s*(.{4,200})$/i)){add(m[1].toLowerCase()+' '+m[2],m[3],l,'formula');continue}
-if(m=l.match(/^d[eé]finition\s*(?:n?°?\s*[\d.]+)?\s*[:.\-–—]?\s*(.+)$/i)){const x=p3(m[1])||p2(m[1]);if(x)add(x[0],x[1],m[1],'def');continue}
-const c=l.indexOf(':'),x=(c>0&&c<=60?p2(l):null)||p3(l);if(x)add(x[0],x[1],l,'def')}
-return out}
-function buildDrafts(text,lang,have){const C=extractTerms(text).slice(0,60),L=LG[lang]||LG.fr,items=[],terms=C.map(c=>c.term),cl=x=>String(x).replace(/::/g,':').replace(/\|/g,'¦').replace(/\s+/g,' ').trim(),clc=x=>String(x).replace(/::/g,':').replace(/\s+/g,' ').trim();let dup=0;
-const push=(kind,line,qtext,t,excerpt)=>{const hash=h32(norm(qtext)+(kind==='question'?t:''));if(have.has(kind+hash)){dup++;return}have.add(kind+hash);items.push({kind,line,hash,note:'Rule-based draft: check it against the source.',excerpt:String(excerpt||'').slice(0,300)})};
-C.forEach((c,i)=>{const T=cl(c.term),D=cl(c.def);push('card',`${clc(c.term)} :: ${clc(c.def)}`,clc(c.term),'',c.sent);
-if(c.kind==='formula'){push('question',`[short|medium] ${L.formulaQ} ${T} :: ${D}`,`${L.formulaQ} ${T}`,'short',c.sent);return}
-const others=terms.filter((t,j)=>j!==i);if(others.length>=3){const q=`${L.which} « ${D} » ${L.q}`;push('question',`[mcq|easy] ${q} :: ${shuf([T+'*',...shuf(others).slice(0,3).map(cl)]).join(' | ')}`,q,'mcq',c.sent)}
-if(C.length>1){const o=C[(i+1)%C.length],ok=i%2===0||cl(o.def)===D,st=ok?`${T} : ${D}`:`${T} : ${cl(o.def)}`,q=`${L.tf} ${st}`;push('question',`[tf|easy] ${q} :: ${L.T}${ok?'*':''} | ${L.F}${ok?'':'*'}${ok?'':` :: ${L.correct} ${T} : ${D}`}`,q,'tf',c.sent)}
-const re=new RegExp(T.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');if(re.test(c.sent)){const b=cl(c.sent).replace(re,'____');if(b.split(' ').length>=6&&b.length<=320)push('question',`[fill|medium] ${b} :: ${T}`,b,'fill',c.sent)}
-push('question',`[short|hard] ${L.define} ${T} :: ${D}`,`${L.define} ${T}`,'short',c.sent)});
-return {items:items.slice(0,200),dup,found:C.length}}
-const haveSet=cid=>{const h=new Set();GEN.filter(g=>g.chapter_id===cid).forEach(g=>h.add(g.kind+g.hash));
-DB.res.filter(r=>r.chapter_id===cid).forEach(r=>{if(r.type==='quiz')quizQs(r).forEach(q=>h.add('question'+h32(norm(q.q)+q.t)));if(r.type==='flashcards')cards(r).forEach(c=>h.add('card'+h32(norm(c[0]))))});return h};
+// ===== Shared understanding pipeline: clean -> concepts -> generate -> quality control =====
+const RX_LAB=/^(?:unit|unité|unite|chapter|chapitre|section|part|partie|lesson|leçon|lecon|module|topic|theme|thème|lecture|session|séance|seance|td|tp|exercise|exercice|series|série|serie|appendix|annexe|introduction|conclusion|summary|résumé|resume|objectives?|objectifs?|outline|plan|agenda|references?|bibliography|bibliographie|contents|sommaire|level|niveau|duration|durée|vocabulary|vocabulaire|activity|activité|task|example|exemple|definition|définition|remember|rappel)s?\b/i;
+const RX_NUMLAB=/^(?:unit|unité|unite|chapter|chapitre|section|part|partie|lesson|leçon|lecon|module|topic|theme|thème|lecture|session|séance|seance|td|tp|exercise|exercice|series|série|serie|appendix|annexe)\s*(?:n°?\s*)?(?:\d+|[ivxl]+|one|two|three|four|five|six|seven|eight|nine|ten|un|deux|trois|quatre|cinq|[a-z]{1,3})\b/i;
+const RX_META=/^(?:level|niveau|duration|durée|class|classe|group|groupe|name|nom|prénom|date|prerequisites?|prérequis|objectives?|objectifs?|aims?|outcomes?|learning outcomes|vocabulary|vocabulaire|keywords?|mots[- ]clés?|references?|bibliography|bibliographie|prof(?:essor|esseur)?|dr|instructor|enseignant|university|université|faculty|faculté|department|département|academic year|année universitaire|semester|semestre|course code|code)\s*[:\-–]/i;
+const RX_ADMIN=/(@|https?:\/\/|www\.)|©|all rights reserved|copyright|academic year|année universitaire|^(?:université|university|faculty|faculté|department|département)\b/i;
+const RX_CALL=/^(?:remember|rappel|note|remarque|remark|important|attention|warning|tip|conseil|key points?|points? clés?|retenir|à retenir)\s*[:\-–!]\s*(.+)$/i;
+const RX_EX=/^(?:example|exemple|e\.g\.|ex\.)\s*\d*\s*[:.\-–]/i;
+const RX_TOC=/\.{3,}\s*\d+\s*$|(?:\s\.){3,}|\s{3,}\d+\s*$|^(?:table of contents|contents|sommaire|table des matières|plan du cours)$/i;
+const RX_PAGE=/^[-–—\s]*(?:page|p\.?|pg\.?)?\s*\d{1,4}(?:\s*(?:\/|of|sur)\s*\d{1,4})?[-–—\s]*$/i;
+const STOPV=/\b(and|or|but|if|when|because|which|that|who|whom|whose|while|whereas|is|are|was|were|be|been|has|have|had|can|will|should|must|may|might|do|does|did|refers?|means|called|defined|known|used|represents?|et|ou|mais|si|quand|que|qui|dont|est|sont|était|ont|peut|peuvent|doit|désigne|correspond)\b/i;
+const PRON=/^(?:it|its|this|that|these|those|they|them|he|she|we|you|i|there|here|such|which|who|what|ce|cet|cette|ces|il|elle|ils|elles|cela|ceci|ça|on|nous|vous|remember|note|another|some|many|several|each|every|all|most|other|others|various|any|both|one|two|three|more|few|certain|same|first|second|next|last|autre|autres|plusieurs|chaque|tous|toutes|certains|certaines|quelques)\b/i;
+const DEIC=/\b(?:see|voir|cf\.?|refer to|reportez-vous|ci-dessus|ci-dessous|above|below|as shown|as mentioned|previous (?:unit|chapter|section|lesson)|next (?:unit|chapter|section)|figure \d+|fig\.? \d+|table \d+|tableau \d+|unit \d+|chapter \d+|chapitre \d+|section \d+|page \d+|exercise \d+|exercice \d+)\b/i;
+const ENDW=/\b(?:to|of|the|a|an|and|or|that|which|in|on|for|with|by|as|at|from|into|than|de|du|des|la|le|les|et|ou|un|une|à|au|aux|que|qui|dans|pour|par|sur)$/i;
+const ART=/^(?:(?:an?|the|un|une|le|la|les|des|du)\s+|l['’]\s*)/i;
+const lowF=x=>x&&x.length>1&&/\p{Lu}/u.test(x[1])?x:(x?x[0].toLowerCase()+x.slice(1):x);
+const capF=x=>x?x[0].toUpperCase()+x.slice(1):x;
+const toks=x=>new Set(norm(x).split(' ').filter(w=>w.length>2));
+const jac=(a,b)=>{const A=toks(a),B=toks(b);if(!A.size||!B.size)return 0;let n=0;A.forEach(w=>{if(B.has(w))n++});return n/(A.size+B.size-n)};
+function isHeading(l){if(l.length>100||/[.!?؟]$/.test(l))return false;const w=l.replace(/:$/,'').split(' ');
+if(/^(?:\d+(?:\.\d+)*[.)]?|[IVXL]+[.)]|[A-Z][.)])\s+\S/.test(l))return true;if(RX_LAB.test(l)&&w.length<=8)return true;
+const lt=l.replace(/[^\p{L}]/gu,'');if(lt.length>=3&&lt===lt.toUpperCase()&&/\p{Lu}/u.test(lt))return true;
+if(w.length<=10&&w.every(x=>x.length<4||/^\p{Lu}/u.test(x)||/^(?:and|of|the|de|du|des|la|le|les|et|in|on|for|to|a|an)$/i.test(x)))return true;
+return /:$/.test(l)&&w.length<=8}
+function cleanDoc(text){const st={pageNumbers:0,headerFooter:0,contents:0,headings:0,labels:0,admin:0,garbled:0,examples:0};
+const lines=String(text).replace(/\r/g,'').split('\n').map(l=>l.replace(/\s+/g,' ').replace(/([a-zà-ÿ]) - ([a-zà-ÿ])/g,'$1-$2').trim()).filter(Boolean),fk=l=>l.toLowerCase().replace(/\d+/g,'#'),fr={};
+lines.forEach(l=>{if(l.length<=90)fr[fk(l)]=(fr[fk(l)]||0)+1});
+const paras=[];let buf='',topic='',prevLen=99;const flush=()=>{if(buf.trim())paras.push({t:buf.trim(),topic});buf=''};
+for(let l of lines){
+if(RX_PAGE.test(l)){st.pageNumbers++;continue}
+if(l.length<=90&&fr[fk(l)]>=3){st.headerFooter++;continue}
+if(RX_TOC.test(l)){st.contents++;continue}
+if(RX_ADMIN.test(l)&&l.length<140){st.admin++;continue}
+const w=l.split(' ');if(w.length>=4&&w.filter(x=>x.length===1).length/w.length>0.4){st.garbled++;continue}
+if(RX_NUMLAB.test(l)&&l.length<=110){flush();st.labels++;topic=l.replace(RX_NUMLAB,'').replace(/^[\s:.\-–—]+/,'')||topic;continue}
+if(RX_META.test(l)){st.labels++;continue}
+if(RX_EX.test(l)){flush();st.examples++;continue}
+const cm=l.match(RX_CALL);if(cm){flush();l=cm[1].trim()}
+else if(isHeading(l)&&!/^(?:d[eé]finition|definition|formule|formula|th[eé]or[eè]me|theorem|propri[eé]t[eé]|property)\b.{10,}/i.test(l)){flush();st.headings++;topic=l.replace(/^[\d.\sIVXL)A-Z]{1,6}[.)]\s+/,'').replace(/:$/,'');continue}
+const bullet=/^[•●▪◦·*\-–]\s+/.test(l);if(bullet)l=l.replace(/^[•●▪◦·*\-–]\s+/,'');
+const ends=/[.!?؟:;]$/.test(buf),colonForm=/^[^:]{2,60}\s:\s+\S/.test(buf)||/^(?:formule|formula|th[eé]or|propri|property|rule|loi|law|d[eé]finition|definition)/i.test(buf);
+if(buf&&(bullet||cm||((ends||colonForm||prevLen<45)&&/^[A-ZÀ-ÖØ-Ý0-9«"“(\u0600-\u06FF]/.test(l))))flush();
+if(buf&&/[a-zà-ÿ]-$/.test(buf)&&/^[a-zà-ÿ]/.test(l))buf=buf.slice(0,-1)+l;else buf=buf?buf+' '+l:l;prevLen=l.length}
+flush();return {paras,st}}
+function goodTerm(t){const b=String(t).replace(ART,'').replace(/[«»"“”.:,;]+/g,'').trim();if(!b)return {r:'generic_term'};const w=b.split(/\s+/);
+if(/\d/.test(b))return {r:'label_or_number'};if(RX_LAB.test(b))return {r:'label_or_number'};if(w.length>5||b.length<3||b.length>50)return {r:'generic_term'};
+if(PRON.test(b)||STOPV.test(b)||/^(?:however|usually|often|also|thus|then)\b/i.test(b))return {r:'generic_term'};if(!/\p{L}{3}/u.test(b))return {r:'generic_term'};return {t:b}}
+function goodDef(d){const x=String(d).trim().replace(/[.!?]+$/,'');const n=x.split(/\s+/).length;if(n<4)return 'too_short';if(n>40)return 'too_long';
+if(/^(?:and|or|but|which|that|who|while|whereas|et|ou|mais|qui|que|dont)\b/i.test(x))return 'incomplete';if(ENDW.test(x))return 'incomplete';
+if((x.match(/\(/g)||[]).length!==(x.match(/\)/g)||[]).length||(x.match(/[«]/g)||[]).length!==(x.match(/[»]/g)||[]).length)return 'incomplete';if(DEIC.test(x))return 'reference';return ''}
+function analyzeDoc(text,ctx){ctx=ctx||{};const {paras,st}=cleanDoc(text),rej={},R=k=>{rej[k]=(rej[k]||0)+1},ntext=' '+norm(paras.map(p=>p.t).join(' '))+' ',cons=[],seen=new Map();
+const freq=t=>ntext.split(' '+norm(t)+' ').length-1,sents=p=>p.split(/(?<=[.!?؟])\s+(?=[A-ZÀ-ÖØ-Ý«"“(\d\u0600-\u06FF])/).map(x=>x.trim()).filter(Boolean);
+const add=(o)=>{const k=norm(o.term);const ex=seen.get(k);o.freq=freq(o.term);let sc=o.base;const full=/[.!?؟]$/.test(o.sent);if(full)sc+=10;const dw=o.def.split(/\s+/).length;if(dw>=6&&dw<=28)sc+=10;else if(dw>32)sc-=10;
+if(o.freq>=2)sc+=10;if(ctx.exam&&ctx.exam.includes(' '+k+' ')){sc+=10;o.exam=true}o.score=Math.max(0,Math.min(100,sc));
+if(ex){if(ex.score>=o.score){R('duplicate');return}cons.splice(cons.indexOf(ex),1);R('duplicate')}seen.set(k,o);cons.push(o)};
+for(const p of paras){for(let s of sents(p.t)){s=s.replace(/\s+/g,' ').trim();const nw=s.split(' ').length;
+if(nw<5){R('too_short');continue}if(nw>48){R('too_long');continue}if(DEIC.test(s)){R('reference');continue}let m;
+if(m=s.match(/^(formule|formula|propri[eé]t[eé]|property|th[eé]or[eè]me|theorem|r[eè]gle|rule|loi|law|equation|équation)\s*(?:n?°?\s*[\d.]+)?\s*(de |du |des |d['’]|of )?([^:=]{2,60}?)\s*:\s*(.{4,200})$/i)){const g=goodTerm(m[3]);if(g.r){R(g.r);continue}const nm=m[1].toLowerCase()+' '+(m[2]||'')+g.t;add({kind:'formula',term:nm,subj:nm,def:m[4].trim(),defFull:m[4].trim(),cop:':',sent:s,topic:p.topic,base:60});continue}
+if(m=s.match(/^(?:d[eé]finition|definition)\s*(?:n?°?\s*[\d.]+)?\s*[:.\-–—]?\s*(.+)$/i))s=m[1].trim();
+const cm=s.match(/^([^:=]{2,60}?)\s*:\s+(.{12,260})$/);
+if(cm&&cm[1].split(' ').length<=6&&!/[.!?]/.test(cm[1])){const g=goodTerm(cm[1]);if(g.r){R(g.r);continue}const d=cm[2].trim(),why=goodDef(d);if(why){R(why);continue}
+if(/[=≤≥<>]/.test(d)&&d.length<=90)add({kind:'formula',term:g.t,subj:g.t,def:d,defFull:d,cop:':',sent:s,topic:p.topic,base:60});else add({kind:'def',term:g.t,subj:cm[1].trim(),def:d,defFull:d,cop:':',sent:s,topic:p.topic,base:55});continue}
+if(m=s.match(/^(.{3,80}?)\s+(is used to|are used to|is used for|are used for|serves to|serve to|is designed to|permet de|permettent de|sert à|servent à|est utilisé pour|sont utilisés pour)\s+(.{8,200}?)[.]?$/i)){const g=goodTerm(m[1]);if(g.r){R(g.r);continue}const why=goodDef(m[3]);if(why){R(why);continue}
+add({kind:'purpose',term:g.t,subj:m[1].trim(),def:m[3].trim(),defFull:m[3].trim(),cop:m[2],sent:s,topic:p.topic,base:60});continue}
+if(m=s.match(/^(.{3,60}?)\s+(differs from|differ from|is different from|diffère de|diffèrent de|se distingue de)\s+(.{3,60}?)(?:\s+(?:in|by|because|as|par|en|car|dans)\s|[,.]|$)/i)){const a=goodTerm(m[1]),b=goodTerm(m[3]);if(a.r||b.r){R((a.r||b.r));continue}
+add({kind:'diff',term:a.t+' / '+b.t,subj:m[1].trim(),other:m[3].trim(),def:s,defFull:s,cop:m[2],sent:s,topic:p.topic,base:55});continue}
+if(m=s.match(/^(.{3,80}?)\s+(is defined as|are defined as|is called|are called|is known as|are known as|refers to|refer to|means|est défini(?:e)? comme|sont définis? comme|est appelée?|désigne|correspond à|représente|is|are|est|sont)\s+(.{12,260}?)([.!?])?$/i)){
+const strong=!/^(?:is|are|est|sont)$/i.test(m[2]),g=goodTerm(m[1]);if(g.r){R(g.r);continue}const why=goodDef(m[3]);if(why){R(why);continue}
+if(!strong&&!ART.test(m[3])&&freq(g.t)<2){R('weak_definition');continue}
+add({kind:'def',term:g.t,subj:m[1].trim(),def:m[3].replace(/[.!?]+$/,'').trim(),defFull:m[3].replace(/[.!?]+$/,'').trim(),cop:m[2],sent:s,topic:p.topic,base:strong?60:(ART.test(m[3])?60:40)});continue}
+R('not_educational')}}
+const byTopic={};cons.forEach(c=>{(byTopic[c.topic||'']=byTopic[c.topic||'']||[]).push(c)});const keep=new Set();Object.values(byTopic).forEach(l=>l.sort((a,b)=>b.score-a.score).slice(0,14).forEach(c=>keep.add(c)));
+const out=cons.filter(c=>keep.has(c));if(out.length<cons.length)rej.topic_cap=cons.length-out.length;return {cons:out,rej,st,ntext}}
+const LQ={en:{what:(s,p)=>`What ${p?'are':'is'} ${s}?`,used:(s,p)=>`What ${p?'are':'is'} ${s} used for?`,usedBack:'To ',differ:(a,b)=>`How does ${a} differ from ${b}?`,formulaQ:t=>`What is the ${t}?`,best:s=>`Which of the following best describes ${s}?`,which:d=>`Which term is defined as follows: « ${d} »?`,own:s=>`In your own words, what is ${s}?`,diffQ:(a,b)=>`Explain how ${a} differs from ${b}.`,src:'Source:',correct:'Correct statement:'},
+fr:{what:s=>/^(?:une?\b|[aeiouyàâéèêîôûh])/i.test(s)?`Qu’est-ce qu’${s} ?`:`Qu’est-ce que ${s} ?`,used:s=>`À quoi sert ${s} ?`,usedBack:'Pour ',differ:(a,b)=>`En quoi ${a} diffère-t-il de ${b} ?`,formulaQ:t=>`Que faut-il retenir de : ${t} ?`,best:s=>`Laquelle de ces propositions décrit le mieux ${s} ?`,which:d=>`Quel terme est défini ainsi : « ${d} » ?`,own:s=>`Avec vos mots, qu’est-ce que ${s} ?`,diffQ:(a,b)=>`Expliquez en quoi ${a} diffère de ${b}.`,src:'Source :',correct:'Énoncé correct :'},
+ar:{what:s=>`ما هو ${s}؟`,used:s=>`فيمَ يُستخدم ${s}؟`,usedBack:'من أجل ',differ:(a,b)=>`ما الفرق بين ${a} و${b}؟`,formulaQ:t=>`ما هي ${t}؟`,best:s=>`أي عبارة تصف ${s} بأفضل شكل؟`,which:d=>`أي مصطلح يطابق هذا التعريف: « ${d} »؟`,own:s=>`بكلماتك، ما هو ${s}؟`,diffQ:(a,b)=>`اشرح الفرق بين ${a} و${b}.`,src:'المصدر:',correct:'العبارة الصحيحة:'}};
+const tierOf=sc=>sc>=75?'High':sc>=55?'Medium':null;
+function buildDrafts(text,lang,have,ctx){const A=analyzeDoc(text,ctx),L=LG[lang]||LG.fr,Q=LQ[lang]||LQ.fr,items=[],rej={...A.rej},contra=[];let dup=0;
+const cl=x=>String(x).replace(/::/g,':').replace(/\|/g,'¦').replace(/\s+/g,' ').trim(),clc=x=>String(x).replace(/::/g,':').replace(/\s+/g,' ').trim(),endp=x=>/[.!?؟]$/.test(x)?x:x+'.';
+const defs=A.cons.filter(c=>c.kind==='def');let di=0;
+const push=(c,kind,line,qtext,t,score,extra)=>{const tier=tierOf(score);if(!tier){rej.low_confidence=(rej.low_confidence||0)+1;return}
+const hash=h32(norm(qtext)+(kind==='question'?t:'')),key=kind+hash,tk=(kind==='card'?'card':'question:'+t);
+if(have.has(key)){dup++;return}if(have.tok&&have.tok.some(o=>o.k===tk&&jac(o.q,qtext)>=0.85)){dup++;return}
+if(kind==='card'){const back=line.split('::')[1]||'',ex=have.back&&have.back.get(hash);if(ex&&jac(ex.back,back)<0.3)contra.push({q:qtext,a:ex.src||'another source',b:back})}
+have.add(key);if(have.tok)have.tok.push({k:tk,q:qtext});
+items.push({kind,line,hash,note:`${tier} confidence (${score}) · ${(c.topic||'').slice(0,60)||'—'}${extra?' · '+extra:''}${c.exam?' · also in TD/exams':''}`,excerpt:c.sent.slice(0,300)})};
+for(const c of A.cons){const sp=/^(?:are|sont|refer to|sont définis? comme|are defined as|are called|are known as|are used to|are used for|serve to|servent à|sont utilisés pour|permettent de|diffèrent de|differ from)$/i.test(c.cop),subj=lowF(c.subj),sc=c.score,why=Q.src+' « '+clc(c.sent).slice(0,220)+' »';
+const back=clc(capF(endp(c.defFull)));
+if(c.kind==='formula'){push(c,'card',`${Q.formulaQ(subj)} :: ${clc(c.def)}`,Q.formulaQ(subj),'',sc,'');push(c,'question',`[short|medium] ${Q.formulaQ(subj)} :: ${clc(c.def)} :: ${why}`,Q.formulaQ(subj),'short',sc,'');continue}
+if(c.kind==='purpose'){const ans=Q.usedBack+clc(c.def);push(c,'card',`${Q.used(subj,sp)} :: ${ans}`,Q.used(subj,sp),'',sc,'');push(c,'question',`[short|medium] ${Q.used(subj,sp)} :: ${ans} :: ${why}`,Q.used(subj,sp),'short',sc,'');continue}
+if(c.kind==='diff'){const q=Q.differ(lowF(c.subj),lowF(c.other)),a=clc(capF(endp(c.sent)));push(c,'card',`${q} :: ${a}`,q,'',sc,'');push(c,'question',`[short|hard] ${Q.diffQ(lowF(c.subj),lowF(c.other))} :: ${a} :: ${why}`,Q.diffQ(lowF(c.subj),lowF(c.other)),'short',sc-5,'');continue}
+// definitions: one flashcard + at most two quiz questions (recognition + recall)
+const fq=Q.what(subj,sp);push(c,'card',`${fq} :: ${back}`,fq,'',c.defFull.split(/\s+/).length>30?sc-15:sc,'');
+const others=defs.filter(o=>o!==c),i=di++,dw=c.defFull.split(/\s+/).length;
+const dd=others.filter(o=>jac(o.defFull,c.defFull)<0.5&&!norm(o.defFull).includes(norm(c.term))).sort((a,b)=>Math.abs(a.defFull.split(/\s+/).length-dw)-Math.abs(b.defFull.split(/\s+/).length-dw)).slice(0,6);
+const tt=others.filter(o=>!norm(c.defFull).includes(norm(o.term))&&norm(o.term)!==norm(c.term));
+const mcqDef=()=>{if(dw>22||dd.length<3)return false;const q=Q.best(subj),ops=shuf([cl(back)+'*',...shuf(dd).slice(0,3).map(o=>cl(capF(endp(o.defFull))))]);push(c,'question',`[mcq|easy] ${q} :: ${ops.join(' | ')} :: ${why}`,q,'mcq',sc,'');return true};
+const mcqTerm=()=>{if(tt.length<3)return false;const q=Q.which(cl(c.defFull)),ops=shuf([cl(capF(c.term))+'*',...shuf(tt).slice(0,3).map(o=>cl(capF(o.term)))]);push(c,'question',`[mcq|easy] ${q} :: ${ops.join(' | ')} :: ${why}`,q,'mcq',sc,'');return true};
+const tf=()=>{if(c.cop===':'||!others.length)return false;const o=others.find(x=>jac(x.defFull,c.defFull)<0.5),ok=i%2===0||!o,st=ok?endp(clc(c.sent)):`${clc(c.subj)} ${c.cop} ${clc(o.defFull)}.`,q=`${L.tf} ${st}`;
+push(c,'question',`[tf|easy] ${q} :: ${L.T}${ok?'*':''} | ${L.F}${ok?'':'*'} :: ${ok?why:Q.correct+' '+clc(c.sent)}`,q,'tf',sc-(ok?0:5),'');return true};
+const order=[[mcqDef,mcqTerm,tf],[mcqTerm,tf,mcqDef],[tf,mcqDef,mcqTerm]][i%3];for(const f of order)if(f())break;
+const re=new RegExp(c.term.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),'i');
+if(re.test(c.sent)&&c.sent.split(' ').length>=8&&c.sent.length<=300){const b=clc(c.sent).replace(re,'____');if(b.includes('____'))push(c,'question',`[fill|medium] ${b} :: ${clc(c.term)} :: ${why}`,b,'fill',sc-5,'')}
+else{const q=Q.own(subj);push(c,'question',`[short|hard] ${q} :: ${back} :: ${why}`,q,'short',sc-5,'')}}
+return {items:items.slice(0,240),dup,found:A.cons.length,rej,contra,st:A.st}}
+const haveSet=cid=>{const h=new Map();h.add=k=>{if(!h.has(k))h.set(k,{})};h.tok=[];h.back=new Map();
+GEN.filter(g=>g.chapter_id===cid).forEach(g=>{h.add(g.kind+g.hash);if(g.kind==='card'){const [f,b]=g.line.split('::').map(x=>x.trim());h.tok.push({k:'card',q:f});h.back.set(g.hash,{back:b||'',src:(DB.res.find(r=>r.id===g.source_resource_id)||{}).title})}else if(g.kind==='question'){const q=parseQLine(g.line);if(q)h.tok.push({k:'question:'+q.t,q:q.q})}});
+DB.res.filter(r=>r.chapter_id===cid).forEach(r=>{if(r.type==='quiz')quizQs(r).forEach(q=>{h.add('question'+h32(norm(q.q)+q.t));h.tok.push({k:'question:'+q.t,q:q.q})});if(r.type==='flashcards')cards(r).forEach(c=>{const hh=h32(norm(c[0]));h.add('card'+hh);h.tok.push({k:'card',q:c[0]});h.back.set(hh,{back:c[1],src:r.title})})});return h};
+function qcLine(kind,line){const r=[];let sc=60;
+if(kind==='card'){const i=line.indexOf('::'),f=line.slice(0,i).trim(),b=line.slice(i+2).trim();if(i<1||!f||!b)return {sc:0,r:['format']};
+if((RX_LAB.test(f)&&f.split(' ').length<=4)||(/\d/.test(f)&&f.split(' ').length<=3&&!/[?؟]/.test(f)))return {sc:0,r:['looks like a heading or label']};
+const bw=b.split(/\s+/).length;if(bw<2)sc-=25;if(bw>40)sc-=15;else if(bw<=25)sc+=10;if(/[?؟]$|^(?:what|how|why|which|when|define|explain|give|state|qu|comment|pourquoi|quel|quelle|donnez|définissez|ما|كيف|لماذا|اذكر|عرّف)/i.test(f))sc+=15;if(f.split(' ').length<2)sc-=10;if(isHeading(f)&&!/[?؟]$/.test(f))sc-=20;if(DEIC.test(f+' '+b)){sc-=30;r.push('refers to other material')}return {sc,r}}
+const q=parseQLine(line);if(!q)return {sc:0,r:['format']};const qw=q.q.split(/\s+/).length;
+if((isHeading(q.q)&&!/[?؟:]$|____/.test(q.q))||RX_NUMLAB.test(q.q))return {sc:0,r:['looks like a heading or label']};
+if(qw<4||q.q.length<15){sc-=30;r.push('question too short')}if(DEIC.test(q.q)){sc-=30;r.push('refers to other material')}
+if(q.e)sc+=15;else r.push('no explanation');if(qw>=6&&qw<=40)sc+=10;
+if(q.t==='mcq'){if(new Set(q.o.map(x=>norm(x))).size!==q.o.length)return {sc:0,r:['duplicate options']};if(q.o.length<3){sc-=20;r.push('few options')}else sc+=10}
+if(q.t==='tf'&&q.o.length!==2)sc-=20;if(q.t==='fill'&&!/_{2,}/.test(q.q)){sc-=25;r.push('missing blank ____')}if(q.t==='short'&&q.m.split(/\s+/).length<3)sc-=20;
+return {sc,r}}
 const itemOk=(kind,line)=>kind==='question'?!!parseQLine(line):(()=>{const i=line.indexOf('::');return i>0&&line.slice(0,i).trim()&&line.slice(i+2).trim()})();
+function chunkDoc(text){const {paras}=cleanDoc(text),out=[];let cur='',topic=null;
+for(const p of paras){let add=(p.topic&&p.topic!==topic?'## '+p.topic+'\n':'')+p.t+'\n';topic=p.topic||topic;if(cur.length+add.length>6000&&cur.length>600){out.push(cur);cur=''}cur+=add}
+if(cur.trim().length>=200)out.push(cur);return out}
+function aiToRows(data,chunk,langs,have,cnt){const rows=[],nch=' '+norm(chunk)+' ',newG=()=>Math.random().toString(36).slice(2,8),gid0='',
+sup=q=>{const nq=norm(q);if(!nq)return false;if(nch.includes(nq))return true;const t=nq.split(' '),hit=t.filter(w=>nch.includes(' '+w+' ')).length;return t.length>=4&&hit/t.length>=0.9},
+cl=x=>String(x).replace(/::/g,':').replace(/\|/g,'¦').replace(/\s+/g,' ').trim();
+const add=(kind,l,line,qtext,t,ex,gid)=>{const qc=qcLine(kind,line),sc=Math.min(95,qc.sc+5),tier=tierOf(sc);if(!tier){cnt.low++;return}const hash=h32(norm(qtext)+(kind==='question'?t:''));
+if(have.has(kind+hash)){cnt.dup++;return}have.add(kind+hash);rows.push({kind,line,lang:l,hash,excerpt:String(ex).slice(0,300),note:`${tier} confidence (${sc}) · AI · g:${gid}${qc.r.length?' · '+qc.r.join(', '):''}`})};
+for(const c of data.cards||[]){if(!sup(c.source_quote)){cnt.unsup++;continue}const gid=newG();langs.forEach(l=>{const v=c.i18n[l];add('card',l,`${cl(v.front)} :: ${cl(v.back)}`,cl(v.front),'',c.source_quote,gid)})}
+for(const q of data.questions||[]){if(!sup(q.source_quote)){cnt.unsup++;continue}const gid=newG();langs.forEach(l=>{const v=q.i18n[l];let line;
+if(q.type==='mcq'||q.type==='tf')line=`[${q.type}|${q.difficulty}] ${cl(v.question)} :: ${v.options.map((o,i)=>cl(o).replace(/\*+$/,'')+(i===v.answer_index?'*':'')).join(' | ')} :: ${cl(v.explanation)}`;
+else if(q.type==='fill')line=`[fill|${q.difficulty}] ${cl(v.question)} :: ${v.answers.map(cl).join(' / ')} :: ${cl(v.explanation)}`;
+else line=`[short|${q.difficulty}] ${cl(v.question)} :: ${cl(v.answers[0])} :: ${cl(v.explanation)}`;
+const pq=parseQLine(line);if(!pq){cnt.low++;return}add('question',l,line,cl(v.question),pq.t,q.source_quote,gid)})}
+return rows}
+const autoLangOk=r=>{if(!(r.content&&r.content.auto))return true;return DB.res.some(x=>x.chapter_id===r.chapter_id&&x.type===r.type&&x.status==='published'&&x.content&&x.content.auto&&x.language===st.lang)?r.language===st.lang:true};
+const TTL={quiz:{fr:'Quiz du chapitre',en:'Chapter quiz',ar:'اختبار الفصل'},flashcards:{fr:'Cartes du chapitre',en:'Chapter flashcards',ar:'بطاقات الفصل'}};
 async function loadGen(){const {data,error}=await sb.from('generated_items').select('*').order('created_at');GEN=error?[]:data;GENERR=error?error.message:''}
 async function syncChapter(cid){const ch=DB.chap.find(c=>c.id===cid);if(!ch)return;
-for(const kind of ['question','card']){const type=kind==='question'?'quiz':'flashcards',list=GEN.filter(g=>g.chapter_id===cid&&g.status==='approved'&&g.kind===kind).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))),
-ex=DB.res.find(r=>r.chapter_id===cid&&r.type===type&&r.content&&r.content.auto===type);
-if(!list.length){if(ex&&ex.status!=='draft')await sb.from('resources').update({status:'draft',updated_at:new Date().toISOString()}).eq('id',ex.id);continue}
-const cnt={};list.forEach(g=>{cnt[g.lang||'fr']=(cnt[g.lang||'fr']||0)+1});const lang=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0],
-row={module_id:ch.module_id,chapter_id:cid,type,title:type==='quiz'?'Chapter quiz':'Chapter flashcards',description:'Built from drafts reviewed and approved by the team.',language:lang,source_label:'ai_assisted',source_note:'Rule-based drafts, reviewed and approved by the team',status:'published',reviewed:true,content:{text:list.map(g=>g.line).join('\n'),auto:type}};
+for(const kind of ['question','card']){const type=kind==='question'?'quiz':'flashcards',approved=GEN.filter(g=>g.chapter_id===cid&&g.status==='approved'&&g.kind===kind),
+exs=DB.res.filter(r=>r.chapter_id===cid&&r.type===type&&r.content&&r.content.auto===type),langs=[...new Set(approved.map(g=>g.lang||'fr'))];
+for(const lang of langs){const list=approved.filter(g=>(g.lang||'fr')===lang).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at))),ex=exs.find(r=>r.language===lang),
+row={module_id:ch.module_id,chapter_id:cid,type,title:TTL[type][lang],description:'Built from drafts reviewed and approved by the team.',language:lang,source_label:'ai_assisted',source_note:'Drafts reviewed and approved by the team',status:'published',reviewed:true,content:{text:list.map(g=>g.line).join('\n'),auto:type}};
 const {error}=ex?await sb.from('resources').update({...row,updated_at:new Date().toISOString()}).eq('id',ex.id):await sb.from('resources').insert(row);if(error)throw new Error(error.message)}
+for(const ex of exs)if(!langs.includes(ex.language)&&ex.status!=='draft')await sb.from('resources').update({status:'draft',updated_at:new Date().toISOString()}).eq('id',ex.id)}
 await loadDB()}
-function genList(){let l=GEN.filter(g=>(GF.st==='all'||g.status===GF.st)&&(!GF.ch||g.chapter_id===GF.ch));const n=l.length;l=l.slice(0,60);
+function genList(){let l=GEN.filter(g=>(GF.st==='all'||g.status===GF.st)&&(!GF.ch||g.chapter_id===GF.ch)&&(GF.cf==='all'||String(g.note||'').toLowerCase().startsWith(GF.cf)));const n=l.length;l=l.slice(0,60);
 const cnt=k=>GEN.filter(g=>(!GF.ch||g.chapter_id===GF.ch)&&g.status===k).length;
 const rows=l.map(g=>{const ch=DB.chap.find(c=>c.id===g.chapter_id),src=DB.res.find(r=>r.id===g.source_resource_id),tags=`<span class="tag">${g.kind==='flag'?'Needs review':g.kind}</span> <span class="tag">${g.status}</span> <span class="tag" data-nt>${esc(ch?ch.title:'')}</span>${src?` <span class="tag" data-nt>${esc(src.title)}</span>`:''}`;
 if(g.kind==='flag')return `<div class="card" style="margin-bottom:8px">${tags}<div data-nt style="margin:8px 0">${esc(g.line)}</div>${g.status==='pending'?`<button class="ib" data-gen="reject" data-id="${g.id}">Dismiss</button>`:''}</div>`;
-const btn=g.status==='pending'?`<button class="btn" data-gen="approve" data-id="${g.id}">Approve</button><button class="ib" data-gen="reject" data-id="${g.id}">Reject</button>`:g.status==='approved'?`<button class="ib" data-gen="pending" data-id="${g.id}">Unapprove</button><button class="ib" data-gen="reject" data-id="${g.id}">Reject</button>`:`<button class="ib" data-gen="pending" data-id="${g.id}">Restore</button>`;
-return `<div class="card" style="margin-bottom:8px">${tags}<textarea class="f" rows="2" id="gl-${g.id}" data-nt>${esc(g.line)}</textarea>${g.excerpt?`<div data-nt style="font-size:12px;color:var(--mute)">Source: ${esc(g.excerpt)}</div>`:''}<div data-nt style="font-size:12px;color:var(--mute)">${esc(g.note||'')}</div><div class="row" style="margin-top:8px"><button class="ib" data-gen="save" data-id="${g.id}">Save edit</button>${btn}</div></div>`}).join('');
-return `<div class="row" style="margin:8px 0"><select class="f" id="fs" style="max-width:180px">${['pending','approved','rejected','all'].map(v=>`<option value="${v}" ${GF.st===v?'selected':''}>${v} (${v==='all'?GEN.filter(g=>!GF.ch||g.chapter_id===GF.ch).length:cnt(v)})</option>`).join('')}</select><select class="f" id="fc" style="max-width:280px"><option value="">All chapters</option>${DB.chap.map(c=>`<option value="${c.id}" ${GF.ch===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select>${GF.ch&&GF.st==='pending'?`<button class="btn" data-gen="bulk">Approve all pending in this chapter</button>`:''}</div>${n>60?`<p class="sub">Showing the first 60 of ${n}.</p>`:''}${rows||empty('Nothing here.')}`}
+const lt=g.lang?` <span class="tag">${g.lang}</span>`:'',btn=g.status==='pending'?`<button class="btn" data-gen="approve" data-id="${g.id}">Approve</button><button class="ib" data-gen="reject" data-id="${g.id}">Reject</button>`:g.status==='approved'?`<button class="ib" data-gen="pending" data-id="${g.id}">Unapprove</button><button class="ib" data-gen="reject" data-id="${g.id}">Reject</button>`:`<button class="ib" data-gen="pending" data-id="${g.id}">Restore</button>`;
+return `<div class="card" style="margin-bottom:8px">${tags}${lt}${/ · AI · /.test(g.note||'')?' <span class="tag">AI</span>':''}<textarea class="f" rows="2" dir="${g.lang==='ar'?'rtl':'ltr'}" id="gl-${g.id}" data-nt>${esc(g.line)}</textarea>${g.excerpt?`<div data-nt style="font-size:12px;color:var(--mute)">Source: ${esc(g.excerpt)}</div>`:''}<div data-nt style="font-size:12px;color:var(--mute)">${esc(g.note||'')}</div><div class="row" style="margin-top:8px"><button class="ib" data-gen="save" data-id="${g.id}">Save edit</button>${btn}</div></div>`}).join('');
+return `<div class="row" style="margin:8px 0"><select class="f" id="fs" style="max-width:180px">${['pending','approved','rejected','all'].map(v=>`<option value="${v}" ${GF.st===v?'selected':''}>${v} (${v==='all'?GEN.filter(g=>!GF.ch||g.chapter_id===GF.ch).length:cnt(v)})</option>`).join('')}</select><select class="f" id="fc" style="max-width:280px"><option value="">All chapters</option>${DB.chap.map(c=>`<option value="${c.id}" ${GF.ch===c.id?'selected':''}>${esc(c.title)}</option>`).join('')}</select><select class="f" id="fq" style="max-width:200px">${[['all','All confidence'],['high','High only'],['medium','Medium only']].map(([v,t])=>`<option value="${v}" ${GF.cf===v?'selected':''}>${t}</option>`).join('')}</select>${GF.ch&&GF.st==='pending'?`<button class="btn" data-gen="bulkhigh">Approve high-confidence in this chapter</button><button class="ib" data-gen="bulk">Approve all pending</button>`:''}</div>${n>60?`<p class="sub">Showing the first 60 of ${n}.</p>`:''}${rows||empty('Nothing here.')}`}
 async function genAct(b){const id=b.dataset.id,act=b.dataset.gen,say=m=>{const x=$('#glmsg');if(x)x.textContent=m},g=GEN.find(x=>x.id===id),redraw=()=>{const el=$('#glist');if(el)el.innerHTML=genList()};
 try{let ids=[],patch={status:null};
-if(act==='bulk'){ids=GEN.filter(x=>x.chapter_id===GF.ch&&x.status==='pending'&&x.kind!=='flag').map(x=>x.id);if(!ids.length)return say('Nothing to approve.');if(!confirm('Approve '+ids.length+' pending drafts in this chapter? Only do this after reading them.'))return;patch={status:'approved'}}
+if(act==='bulk'||act==='bulkhigh'){ids=GEN.filter(x=>x.chapter_id===GF.ch&&x.status==='pending'&&x.kind!=='flag'&&(act==='bulk'||String(x.note||'').startsWith('High'))).map(x=>x.id);if(!ids.length)return say('Nothing to approve.');if(!confirm('Approve '+ids.length+(act==='bulk'?' pending':' high-confidence')+' drafts in this chapter? High confidence does not guarantee correctness: read a sample first.'))return;patch={status:'approved'}}
 else if(!g)return;else if(act==='save'){const line=($('#gl-'+id)||{}).value||'';if(!itemOk(g.kind,line.trim()))return say('This line is not valid. Questions: question :: option A | option B* :: explanation (see the examples above).');patch={line:line.trim()};ids=[id]}
-else{patch={status:act==='approve'?'approved':act==='reject'?'rejected':'pending'};ids=[id]}
+else{patch={status:act==='approve'?'approved':act==='reject'?'rejected':'pending'};ids=[id];const gm=/g:(\w+)/.exec(g.note||'');if(gm)ids=GEN.filter(x=>x.chapter_id===g.chapter_id&&String(x.note||'').includes('g:'+gm[1])).map(x=>x.id)}
 const {error}=await sb.from('generated_items').update({...patch,updated_at:new Date().toISOString()}).in('id',ids);if(error)return say(error.message);
 GEN.forEach(x=>{if(ids.includes(x.id))Object.assign(x,patch)});const chs=[...new Set(GEN.filter(x=>ids.includes(x.id)).map(x=>x.chapter_id))];for(const c of chs)await syncChapter(c);
 say(act==='save'?'Saved.':'Done. Student quizzes and flashcards are up to date.');redraw()}catch(e){say(e.message)}}
@@ -299,9 +409,11 @@ box.innerHTML=out+`<h1>Admin</h1><p class="sub">Signed in as ${esc(session.user.
 <h2>Quiz and flashcard drafts</h2><div class="card"><p class="sub" style="margin-top:0">Pick a course resource (typed text or a text-based PDF). The system proposes flashcards and questions from definitions, formulas and key terms it finds. <b>Nothing reaches students until you approve it.</b> Scanned files, and exercises or calculations, need a human.</p>
 ${GENERR?`<p style="color:#d64545">Drafts are not set up yet: ${esc(GENERR)}. Run study-engine.sql first.</p>`:''}
 <select class="f" id="gs">${DB.res.filter(r=>['lesson','summary','formula_sheet','pdf'].includes(r.type)).map(r=>`<option value="${r.id}">${esc(modLabel(r.module_id))} \u00b7 ${esc(r.title)}</option>`).join('')||'<option value="">No course resources yet</option>'}</select>
-<select class="f" id="gc"></select><label style="font-size:14px"><input type="checkbox" id="gf"> Regenerate (replaces this source's pending and rejected drafts)</label><br><button class="btn" id="gen" style="margin-top:8px">Generate drafts</button> <span id="gmsg"></span></div>
+<select class="f" id="gc"></select><label style="font-size:14px"><input type="checkbox" id="gf"> Regenerate (replaces this source's pending and rejected drafts)</label><br><label style="font-size:14px"><input type="checkbox" id="gx"> Also check this module's TD and exam files (slower, raises confidence for exam topics)</label><br><div class="row" style="margin:6px 0"><b>AI languages:</b> <label><input type="checkbox" id="al-fr" checked> Français</label> <label><input type="checkbox" id="al-en" checked> English</label> <label><input type="checkbox" id="al-ar" checked> العربية</label></div>
+<button class="btn" id="gai" style="margin-top:8px">Generate with AI (free quota)</button> <button class="ib" id="gen" style="margin-top:8px">Generate without AI (rule-based)</button> <span id="gmsg"></span>
+<p class="sub" style="font-size:12px;margin:8px 0 0">AI mode sends the cleaned lesson text to Google's free Gemini service. Google may use text sent through the free quota to improve its products and people may read it, so only use course material, never personal data. It reads up to 8 parts per click to protect the free quota.</p></div>
 <div class="card" style="margin-top:8px"><b>Import drafts</b><p class="sub" style="margin:4px 0">Written by hand or with another AI tool? Paste them here, one per line, and they join the same review queue. Questions: <code>[mcq|easy] question :: A | B* | C :: explanation</code> (types mcq, tf, fill, short; levels easy, medium, hard). Flashcards: <code>front :: back</code>.</p>
-<select class="f" id="ic"></select><select class="f" id="ik"><option value="question">Questions</option><option value="card">Flashcards</option></select><select class="f" id="il"><option value="fr">Fran\u00e7ais</option><option value="en">English</option><option value="ar">\u0627\u0644\u0639\u0631\u0628\u064a\u0629</option></select><textarea class="f" id="it" rows="5"></textarea><button class="btn" id="imp">Import as drafts</button> <span id="imsg"></span></div>
+<select class="f" id="ic"></select><select class="f" id="ik"><option value="question">Questions</option><option value="card">Flashcards</option></select><select class="f" id="il"><option value="fr">Fran\u00e7ais</option><option value="en">English</option><option value="ar">\u0627\u0644\u0639\u0631\u0628\u064a\u0629</option></select><textarea class="f" id="it" rows="5"></textarea><button class="btn" id="imp">Import as drafts</button> <button class="ib" id="cp">Copy a prompt for a free AI chat</button> <span id="imsg"></span></div>
 <h3>Review</h3><p id="glmsg" class="sub"></p><div id="glist">${genList()}</div>
 <h2>Chapters</h2>${crow}<h2>Exam dates</h2>${xrows}<h2>All resources</h2>${rows}`;
 $('#lo').onclick=async()=>{await sb.auth.signOut();admin()};
@@ -322,25 +434,59 @@ const row={module_id:DB.mods[$('#xm').value]||null,title:t,kind:$('#xk').value,d
 
 const gch=()=>{const r=DB.res.find(x=>x.id===$('#gs').value);const opts=DB.chap.filter(c=>!r||c.module_id===r.module_id).map(c=>`<option value="${c.id}" ${r&&r.chapter_id===c.id?'selected':''}>${esc(c.title)}</option>`);$('#gc').innerHTML='<option value="">Choose the chapter\u2026</option>'+opts.join('')};
 $('#gs').onchange=gch;gch();$('#ic').innerHTML='<option value="">Choose the chapter\u2026</option>'+DB.chap.map(c=>`<option value="${c.id}">${esc(modLabel(c.module_id))} \u00b7 ${esc(c.title)}</option>`).join('');
-const gl=()=>{$('#glist').innerHTML=genList();$('#fs').onchange=e=>{GF.st=e.target.value;gl()};$('#fc').onchange=e=>{GF.ch=e.target.value;gl()}};gl();
+const gl=()=>{$('#glist').innerHTML=genList();$('#fs').onchange=e=>{GF.st=e.target.value;gl()};$('#fc').onchange=e=>{GF.ch=e.target.value;gl()};$('#fq').onchange=e=>{GF.cf=e.target.value;gl()}};gl();
 $('#gen').onclick=async()=>{const m=$('#gmsg'),r=DB.res.find(x=>x.id===$('#gs').value),cid=$('#gc').value;if(!r)return m.textContent='Choose a source resource.';if(!cid)return m.textContent='Choose the chapter these drafts belong to.';
 const stamp=String(r.updated_at||r.created_at||''),force=$('#gf').checked;if(!force&&GEN.some(g=>g.source_resource_id===r.id&&g.source_stamp===stamp))return m.textContent='Already processed and unchanged. Tick "Regenerate" to run it again.';
 $('#gen').disabled=true;m.textContent='Reading\u2026';
 try{if(force){const {error}=await sb.from('generated_items').delete().eq('source_resource_id',r.id).neq('status','approved');if(error)throw new Error(error.message);await loadGen()}
-const txt=await srcText(r),rows=[];let msg;
+const txt=await srcText(r),rows=[];let msg,ctx={};
+if($('#gx').checked){const ex=DB.res.filter(x=>x.module_id===r.module_id&&['exercise','correction','past_exam','mock_exam'].includes(x.type)&&x.id!==r.id).slice(0,6);let all='';for(const x of ex){try{all+=' '+await srcText(x)}catch(e){}}ctx.exam=' '+norm(all)+' '}
 const flag=reason=>rows.push({kind:'flag',line:reason,hash:h32('flag'+r.id),note:null,excerpt:null});
+const RN={label_or_number:'headings, labels and numbers',generic_term:'vague subjects',reference:'references to other parts',incomplete:'incomplete sentences',too_short:'fragments',too_long:'over-long sentences',weak_definition:'weak definitions',not_educational:'non-educational sentences',duplicate:'duplicates',low_confidence:'low confidence',topic_cap:'over-represented topics'};
 if(!txt||txt.replace(/\s+/g,'').length<200){flag('Needs a human: "'+r.title+'" has no readable text (scanned image or too short). Type or paste the text, or add questions by hand.');msg='No readable text found. Flagged for human review.'}
-else{const d=buildDrafts(txt,r.language||'fr',haveSet(cid));d.items.forEach(x=>rows.push(x));
-if(!d.items.length){flag('Needs a human: no definitions or formulas were recognised in "'+r.title+'". Exercises and calculations must be written by hand.');msg='Nothing recognised ('+d.found+' terms found, '+d.dup+' duplicates). Flagged for human review.'}
-else msg=d.items.length+' new drafts from '+d.found+' terms; '+d.dup+' duplicates skipped. Review them below.'}
+else{const d=buildDrafts(txt,r.language||'fr',haveSet(cid),ctx),hi=d.items.filter(x=>x.note.startsWith('High')).length,sk=Object.entries(d.rej).map(([k,v])=>v+' '+(RN[k]||k)).join(', '),cl=d.st.headings+d.st.labels+d.st.pageNumbers+d.st.headerFooter+d.st.contents+d.st.admin+d.st.garbled+d.st.examples;
+d.items.forEach(x=>rows.push(x));d.contra.forEach(c=>rows.push({kind:'flag',line:'Possible inconsistency: "'+c.q+'" has a different answer in "'+c.a+'". Check the course material.',hash:h32('inc'+norm(c.q)+r.id),note:null,excerpt:null}));
+if(!d.items.length){flag('Needs a human: no clear definitions, formulas or explanations were recognised in "'+r.title+'". Exercises and calculations must be written by hand.');msg='Nothing reliable found ('+d.found+' concepts; skipped: '+(sk||'none')+'). Flagged for human review.'}
+else msg=d.items.length+' drafts kept ('+hi+' high, '+(d.items.length-hi)+' medium) from '+d.found+' concepts. Removed '+cl+' non-teaching lines (headings, page numbers, headers). Skipped: '+(sk||'nothing')+'.'+(d.contra.length?' '+d.contra.length+' possible inconsistencies flagged.':'')}
 const {error}=await sb.from('generated_items').upsert(rows.map(x=>({...x,chapter_id:cid,source_resource_id:r.id,lang:r.language||'fr',source_stamp:stamp,status:'pending'})),{onConflict:'chapter_id,kind,hash',ignoreDuplicates:true});if(error)throw new Error(error.message);
 await loadGen();GF.st='pending';GF.ch=cid;gl();m.textContent=msg}catch(e){m.textContent=e.message}$('#gen').disabled=false};
+$('#gai').onclick=async()=>{const m=$('#gmsg'),r=DB.res.find(x=>x.id===$('#gs').value),cid=$('#gc').value;if(!r)return m.textContent='Choose a source resource.';if(!cid)return m.textContent='Choose the chapter these drafts belong to.';
+const langs=['fr','en','ar'].filter(l=>$('#al-'+l).checked);if(!langs.length)return m.textContent='Choose at least one language.';
+const stamp=String(r.updated_at||r.created_at||'')+'|ai',force=$('#gf').checked;if(!force&&GEN.some(g=>g.source_resource_id===r.id&&g.source_stamp===stamp))return m.textContent='Already processed by AI and unchanged. Tick "Regenerate" to run it again.';
+$('#gai').disabled=true;$('#gen').disabled=true;
+try{if(force){const {error}=await sb.from('generated_items').delete().eq('source_resource_id',r.id).neq('status','approved');if(error)throw new Error(error.message);await loadGen()}
+m.textContent='Reading\u2026';const txt=await srcText(r);if(!txt||txt.replace(/\s+/g,'').length<200){m.textContent='No readable text found (scanned or too short). A human needs to type or paste the text.';return}
+const chunks=chunkDoc(txt),use=chunks.slice(0,8),ch=DB.chap.find(c=>c.id===cid),have=haveSet(cid),rows=[],cnt={unsup:0,low:0,dup:0};let dropped=0,stop='';
+for(let i=0;i<use.length;i++){m.textContent='AI is reading part '+(i+1)+' of '+use.length+'\u2026';
+const {data,error}=await sb.functions.invoke('ai-quiz-generator',{body:{text:use[i],langs,chapter:ch?ch.title:'',module:modName(r.module_id)}});
+if(error){let msg=error.message||'AI request failed.';try{const j=await error.context.json();if(j&&j.error)msg=j.error}catch(e){}if(/not found|404|Failed to send/i.test(msg))msg='The AI helper is not set up yet. It needs to be deployed and given a free API key first.';stop=msg;break}
+if(data&&data.error){stop=data.error;break}dropped+=data.dropped||0;aiToRows(data,use[i],langs,have,cnt).forEach(x=>rows.push(x));if(i<use.length-1)await new Promise(z=>setTimeout(z,1500))}
+if(rows.length){const {error}=await sb.from('generated_items').upsert(rows.map(x=>({...x,chapter_id:cid,source_resource_id:r.id,source_stamp:stamp,status:'pending'})),{onConflict:'chapter_id,kind,hash',ignoreDuplicates:true});if(error)throw new Error(error.message);await loadGen();GF.st='pending';GF.ch=cid;gl()}
+const groups=new Set(rows.map(x=>(/g:(\w+)/.exec(x.note)||[])[1])).size;
+m.textContent=(rows.length?rows.length+' drafts ('+groups+' ideas x '+langs.length+' languages) added for review. ':'No drafts were added. ')+'Rejected: '+cnt.unsup+' not supported by the text, '+(cnt.low+dropped)+' failed checks, '+cnt.dup+' duplicates.'+(chunks.length>use.length?' The lesson has '+(chunks.length-use.length)+' more parts: run again later with Regenerate unticked after approving.':'')+(stop?' Stopped: '+stop:'')}
+catch(e){m.textContent=e.message}$('#gai').disabled=false;$('#gen').disabled=false};
 $('#imp').onclick=async()=>{const m=$('#imsg'),cid=$('#ic').value,kind=$('#ik').value,lang=$('#il').value;if(!cid)return m.textContent='Choose a chapter.';
-const lines=$('#it').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),bad=lines.filter(x=>!itemOk(kind,x)).length,have=haveSet(cid),rows=[];let dup=0;
-lines.filter(x=>itemOk(kind,x)).forEach(x=>{const hash=kind==='question'?(q=>h32(norm(q.q)+q.t))(parseQLine(x)):h32(norm(x.split('::')[0]));if(have.has(kind+hash)){dup++;return}have.add(kind+hash);rows.push({chapter_id:cid,source_resource_id:null,kind,line:x,lang,status:'pending',note:'Imported by the team: check before approving.',hash})});
-if(!rows.length)return m.textContent='Nothing to import ('+bad+' invalid lines, '+dup+' duplicates).';
+const lines=$('#it').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),have=haveSet(cid),rows=[];let dup=0,low=0,bad=0;const why={};
+lines.forEach(x=>{if(!itemOk(kind,x)){bad++;return}const qc=qcLine(kind,x),tier=tierOf(qc.sc);if(!tier){low++;qc.r.forEach(k=>why[k]=(why[k]||0)+1);return}
+const hash=kind==='question'?(q=>h32(norm(q.q)+q.t))(parseQLine(x)):h32(norm(x.split('::')[0]));if(have.has(kind+hash)){dup++;return}have.add(kind+hash);
+rows.push({chapter_id:cid,source_resource_id:null,kind,line:x,lang,status:'pending',note:`${tier} confidence (${qc.sc}) · Imported${qc.r.length?' · '+qc.r.join(', '):''}`,hash})});
+const rs=Object.entries(why).map(([k,v])=>v+' '+k).join(', ');if(!rows.length)return m.textContent='Nothing imported: '+bad+' invalid lines, '+low+' rejected by quality checks'+(rs?' ('+rs+')':'')+', '+dup+' duplicates.';
 const {error}=await sb.from('generated_items').upsert(rows,{onConflict:'chapter_id,kind,hash',ignoreDuplicates:true});if(error)return m.textContent=error.message;
-await loadGen();GF.st='pending';GF.ch=cid;gl();$('#it').value='';m.textContent=rows.length+' imported; '+bad+' invalid lines and '+dup+' duplicates skipped.'};
+await loadGen();GF.st='pending';GF.ch=cid;gl();$('#it').value='';m.textContent=rows.length+' imported; '+bad+' invalid, '+low+' rejected by quality checks'+(rs?' ('+rs+')':'')+', '+dup+' duplicates.'};
+$('#cp').onclick=async()=>{const lg={fr:'French',en:'English',ar:'Arabic'}[$('#il').value],t=`You are helping build revision material for students. I will paste one chapter of course material after these instructions. Use ONLY that material. Output ONLY lines in the formats below, one per line, with no numbering, no headings and no commentary.
+
+Flashcards: front :: back
+Questions:
+[mcq|easy] question :: option A | option B* | option C | option D :: explanation   (* marks the one correct option)
+[tf|medium] statement :: True* | False :: explanation
+[fill|medium] sentence containing ____ :: answer / accepted variant :: explanation
+[short|hard] question :: model answer :: explanation
+
+Rules: write in ${lg}. Test understanding, definitions, distinctions between concepts, application and calculations (show the calculation steps in the explanation). Never make questions or cards from titles, headings, unit or chapter numbers, page numbers or administrative text. Every question must make sense on its own, test one idea, and have one clearly correct answer, with plausible wrong options. Each explanation must come from the material. No duplicates. Do not add facts that are not in the material. Quality matters more than quantity.
+
+MATERIAL:
+`;try{await navigator.clipboard.writeText(t);$('#imsg').textContent='Prompt copied. Paste it into a free AI chat, then paste the chapter text after it.'}catch(e){$('#it').value=t;$('#imsg').textContent='Copy the prompt from the box, use it in an AI chat, then replace the box with its answer.'}};
+
 box.onclick=async e=>{const gb=e.target.closest('[data-gen]');if(gb)return genAct(gb);const b=e.target.closest('[data-act]');if(!b)return;const id=b.dataset.id,act=b.dataset.act;let r;
 const edit=async(set,sel)=>{set();await admin();const el=$(sel);if(el&&el.scrollIntoView)el.scrollIntoView({block:'center'})};
 if(act==='edit')return edit(()=>{ER=id},'#radd');if(act==='editc')return edit(()=>{EC=id},'#cadd');if(act==='xedit')return edit(()=>{EX=id},'#xadd');
